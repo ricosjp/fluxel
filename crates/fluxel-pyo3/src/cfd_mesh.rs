@@ -161,6 +161,7 @@ pub(crate) struct BackgroundArrays {
     pub cell_volumes: Py<PyArray1<f64>>,
     pub cell_centroids: Py<PyArray2<f64>>,
     pub cell_corners: Py<PyArray3<f64>>,
+    pub cell_levels: Py<PyArray1<u8>>,
     pub internal_faces_owner: Py<PyArray1<usize>>,
     pub internal_faces_neighbour: Py<PyArray1<usize>>,
     pub internal_faces_axis: Py<PyArray1<u8>>,
@@ -187,6 +188,7 @@ impl BackgroundArrays {
             cell_volumes: array1(py, cells.volumes(), readonly)?,
             cell_centroids: array2(py, cells.centroids(), readonly)?,
             cell_corners: array3(py, cells.corners(), readonly)?,
+            cell_levels: array1(py, cells.levels(), readonly)?,
             internal_faces_owner: array1(
                 py,
                 &faces
@@ -379,6 +381,11 @@ pub struct CfdAxisProjectedMesh {
     ///
     /// Cylindrical edges are straight chords through the parameter corners.
     pub cell_corners: Py<PyArray3<f64>>,
+    /// Refinement depth: uint8 (n_cells,).
+    ///
+    /// Zero is a root cell. A hanging face joins cells whose levels differ.
+    /// A 2:1 balanced mesh differs by at most one.
+    pub cell_levels: Py<PyArray1<u8>>,
     /// Owner cell indices: uintp (n_internal_faces,), local to this mesh.
     pub internal_faces_owner: Py<PyArray1<usize>>,
     /// Neighbour cell indices: uintp (n_internal_faces,), local to this mesh.
@@ -427,6 +434,7 @@ impl CfdAxisProjectedMesh {
             cell_volumes: view(py, &base.cell_volumes)?,
             cell_centroids: view(py, &base.cell_centroids)?,
             cell_corners: view(py, &base.cell_corners)?,
+            cell_levels: view(py, &base.cell_levels)?,
             internal_faces_owner: view(py, &base.internal_faces_owner)?,
             internal_faces_neighbour: view(py, &base.internal_faces_neighbour)?,
             internal_faces_axis: view(py, &base.internal_faces_axis)?,
@@ -528,6 +536,11 @@ pub struct CfdGhostCellMesh {
     ///
     /// Cylindrical edges are straight chords through the parameter corners.
     pub cell_corners: Py<PyArray3<f64>>,
+    /// Refinement depth: uint8 (n_cells,).
+    ///
+    /// Zero is a root cell. A hanging face joins cells whose levels differ.
+    /// A 2:1 balanced mesh differs by at most one.
+    pub cell_levels: Py<PyArray1<u8>>,
     /// Owner cell indices: uintp (n_internal_faces,), local to this mesh.
     pub internal_faces_owner: Py<PyArray1<usize>>,
     /// Neighbour cell indices: uintp (n_internal_faces,), local to this mesh.
@@ -587,6 +600,7 @@ impl CfdGhostCellMesh {
             cell_volumes: base.cell_volumes,
             cell_centroids: base.cell_centroids,
             cell_corners: base.cell_corners,
+            cell_levels: base.cell_levels,
             internal_faces_owner: base.internal_faces_owner,
             internal_faces_neighbour: base.internal_faces_neighbour,
             internal_faces_axis: base.internal_faces_axis,

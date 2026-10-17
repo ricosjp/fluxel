@@ -515,6 +515,7 @@ def export_apibm_mesh(
 
     grid.cell_data["cell_sizes"] = mesh.cell_sizes
     grid.cell_data["cell_volume"] = mesh.cell_volumes
+    grid.cell_data["cell_level"] = mesh.cell_levels
     grid.cell_data["x_bnd_type"] = x_bnd_type
     grid.cell_data["y_bnd_type"] = y_bnd_type
     grid.cell_data["z_bnd_type"] = z_bnd_type

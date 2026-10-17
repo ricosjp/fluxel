@@ -39,6 +39,7 @@ def assert_same_background(
     for name in (
         "cell_centers",
         "cell_sizes",
+        "cell_levels",
         "internal_faces_owner",
         "internal_faces_neighbour",
         "internal_faces_axis",
@@ -56,6 +57,8 @@ def test_ap_gc_topology_and_array_contract(
     assert_same_background(ap, gc_mesh)
     assert ap.cell_centers.shape == (ap.n_cells, 3)
     assert ap.cell_centers.dtype == np.dtype("float64")
+    assert ap.cell_levels.shape == (ap.n_cells,)
+    assert ap.cell_levels.dtype == np.dtype("uint8")
     assert ap.internal_faces_owner.dtype == np.dtype(np.uintp)
     assert ap.internal_faces_axis.dtype == np.dtype("uint8")
     assert ap.ap.is_immersed_face.dtype == np.dtype("bool")

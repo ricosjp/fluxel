@@ -101,7 +101,7 @@ impl MeshTopology {
     }
 }
 #[derive(Debug, Default)]
-/// Sample points and coordinate-aligned widths in forest key order.
+/// Sample points, widths, and refinement levels in forest key order.
 ///
 /// Cartesian widths are the X/Y/Z edge lengths. Cylindrical widths are
 /// `[Δr, r Δθ, Δz]`, and each sample is the parameter midpoint mapped to world.
@@ -111,6 +111,8 @@ pub struct CellGeometry {
     pub(crate) volumes: Vec<f64>,
     pub(crate) centroids: Vec<[f64; 3]>,
     pub(crate) corners: Vec<[[f64; 3]; 8]>,
+    /// Octree depth. Zero is a root cell.
+    pub(crate) levels: Vec<u8>,
 }
 impl CellGeometry {
     /// World sample point of each background cell.
@@ -141,6 +143,13 @@ impl CellGeometry {
     /// straight display edges, while a constant-radius face is curved.
     pub fn corners(&self) -> &[[[f64; 3]; 8]] {
         &self.corners
+    }
+    /// Refinement depth of each background cell.
+    ///
+    /// Zero is a root cell. A hanging face joins cells whose levels differ.
+    /// A 2:1 balanced mesh differs by at most one.
+    pub fn levels(&self) -> &[u8] {
+        &self.levels
     }
 }
 #[derive(Debug)]

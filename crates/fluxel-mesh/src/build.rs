@@ -51,12 +51,14 @@ pub(crate) fn build_background(
     let mut geometry = CellGeometry::default();
     geometry.centers.reserve(parts.len());
     geometry.sizes.reserve(parts.len());
-    for (measure, part) in parts {
+    geometry.levels.reserve(parts.len());
+    for (id, (measure, part)) in parts.into_iter().enumerate() {
         geometry.centers.push(measure.sample);
         geometry.sizes.push(measure.widths);
         geometry.volumes.push(measure.volume);
         geometry.centroids.push(measure.centroid);
         geometry.corners.push(measure.corners);
+        geometry.levels.push(forest.keys()[id].level());
         topology.internal_owner.extend(part.internal_owner);
         topology.internal_neighbour.extend(part.internal_neighbour);
         topology.internal_axis.extend(part.internal_axis);
@@ -179,6 +181,17 @@ mod tests {
         let cell = grid.background().geometry();
         let size = cell.sizes()[0];
         assert!((cell.volumes()[0] - size[0] * size[1] * size[2]).abs() < 1e-12);
+        let levels = cell.levels();
+        assert_eq!(levels.len(), 9);
+        assert_eq!(levels[0], 0);
+        assert_eq!(levels.iter().filter(|level| **level == 1).count(), 8);
+        let hanging = topology
+            .internal_owner()
+            .iter()
+            .zip(topology.internal_neighbour())
+            .filter(|(owner, neighbour)| levels[owner.index()] != levels[neighbour.index()])
+            .count();
+        assert_eq!(hanging, 4);
         assert!(topology
             .internal_winding()
             .iter()

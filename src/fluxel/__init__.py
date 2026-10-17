@@ -88,6 +88,16 @@ class ICfdMesh(Protocol):
         ...
 
     @property
+    def cell_levels(self) -> np.ndarray:
+        """
+        Refinement depth: uint8 (n_cells,).
+
+        Zero is a root cell. A hanging face joins cells whose levels differ.
+        A 2:1 balanced mesh differs by at most one.
+        """
+        ...
+
+    @property
     def patch_name_to_id(self) -> dict[str, int]:
         """
         Surface patch names mapped to IDs; no boundary uses {"empty": 0}.
