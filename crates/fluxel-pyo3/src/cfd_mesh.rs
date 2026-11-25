@@ -270,7 +270,7 @@ fn box_corners(boxes: &[ParameterBox]) -> (Vec<[f64; 3]>, Vec<[f64; 3]>) {
 /// is shared by both sides of that triangle.
 #[pyclass(get_all)]
 pub struct ApIbmFaceData {
-    /// Per-internal-face bool mask; both axis rays must hit a boundary.
+    /// Per-internal-face bool mask; true when either axis ray hits a boundary.
     pub is_immersed_face: Py<PyArray1<bool>>,
     /// Owner-side path length to the first hit: float64 (n_immersed,), possibly zero.
     pub dist_owner_to_bnd: Py<PyArray1<f64>>,

@@ -10,9 +10,15 @@ pub use payload::ApIbmData;
 use rayon::prelude::*;
 /// Compute compressed first-hit data for internal faces of an immutable grid.
 /// The mask must match this grid ID and boundary revision. Only faces adjacent to
-/// an intersecting cell are tested; both independent axis rays must hit. Distances
-/// use world units and can be zero. The output preserves topology face order and
-/// performs no fluid/solid classification or boundary-condition enforcement.
+/// an intersecting cell are tested. A face is immersed when either axis ray hits.
+/// On a face between cells of one level both rays run along the same segment and
+/// hit together; across a 2:1 face they run along different lines, and the surface
+/// can cross one and miss the other. The missing side is then completed from the
+/// plane of the triangle the other ray hit (Cartesian domains; a cylindrical face
+/// still needs both rays). Leaving such a face uncut would join the two sides of
+/// the surface through it. Distances use world units and can be zero. The output
+/// preserves topology face order and performs no fluid/solid classification or
+/// boundary-condition enforcement.
 ///
 /// # Errors
 /// Returns `IbmError::StaleClassification` for a mismatched mask, or a query error
@@ -38,17 +44,21 @@ pub fn compute_apibm(
                 return Ok(None);
             }
             let axis = topology.internal_axis()[i];
-            let Some(owner_hit) =
-                ray::side(grid, boundary, owner, neighbour, axis, 1.0, &triangles)?
-            else {
-                return Ok(None);
-            };
-            let Some(neighbour_hit) =
-                ray::side(grid, boundary, neighbour, owner, axis, -1.0, &triangles)?
-            else {
-                return Ok(None);
-            };
-            Ok(Some((owner_hit, neighbour_hit)))
+            let owner_hit = ray::side(grid, boundary, owner, neighbour, axis, 1.0, &triangles)?;
+            let neighbour_hit =
+                ray::side(grid, boundary, neighbour, owner, axis, -1.0, &triangles)?;
+            Ok(match (owner_hit, neighbour_hit) {
+                (Some(owner_hit), Some(neighbour_hit)) => Some((owner_hit, neighbour_hit)),
+                (Some(owner_hit), None) => {
+                    ray::complete(grid, neighbour, owner, axis, -1.0, &owner_hit)?
+                        .map(|neighbour_hit| (owner_hit, neighbour_hit))
+                }
+                (None, Some(neighbour_hit)) => {
+                    ray::complete(grid, owner, neighbour, axis, 1.0, &neighbour_hit)?
+                        .map(|owner_hit| (owner_hit, neighbour_hit))
+                }
+                (None, None) => None,
+            })
         })
         .collect();
     let mut result = ApIbmData::default();

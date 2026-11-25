@@ -42,7 +42,8 @@ pub struct ApIbmData {
 }
 
 impl ApIbmData {
-    /// One flag per internal face; true only when both axis rays hit.
+    /// One flag per internal face; true when either axis ray hits (a 2:1 face may
+    /// complete the missed side from the other side's hit plane).
     pub fn is_immersed_face(&self) -> &[bool] {
         &self.is_immersed_face
     }

@@ -270,7 +270,8 @@ impl FluxelManager {
     /// one-shot call does not retain a session. Rust build diagnostics are not
     /// returned or emitted as warnings by this Python method.
     ///
-    /// Both owner and neighbour axis rays must hit for a face to be immersed.
+    /// A face is immersed when either axis ray hits the surface; on a 2:1 face in a
+    /// Cartesian domain the missed side is completed from the other side's hit plane.
     /// This method does not classify fluid/solid cells or apply boundary conditions.
     /// With mesh_path=None, all immersed-face flags are false and the compressed
     /// APIBM arrays are empty.

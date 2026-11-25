@@ -89,3 +89,68 @@ fn translated_outside_boundary_produces_empty_compressed_payload() {
     assert_eq!(data.is_immersed_face(), &[false]);
     assert!(data.dist_owner_to_bnd().is_empty());
 }
+#[test]
+fn a_two_to_one_face_is_cut_when_only_the_fine_ray_hits() {
+    // Root cells [0, 1] and [1, 2] in x; the second is split once, so the
+    // coarse cell meets four fine cells across x = 1. The sheet
+    // x = 1.15 + 0.6 (y - 0.25) crosses the fine ray at y = 0.25 (x = 1.15)
+    // but the coarse ray at y = 0.5 only at x = 1.3, past the fine centres.
+    let mut forest = Forest::new([2, 1, 1]).unwrap();
+    forest.populate_root_cells();
+    forest.refine_by_flags(&[false, true]).unwrap();
+    let grid = GridContext::new(
+        forest,
+        Geometry::new(
+            BoundingBox::new([0.0; 3], [2.0, 1.0, 1.0]).unwrap(),
+            [2, 1, 1],
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let plane = |y: f64| 1.15 + 0.6 * (y - 0.25);
+    let vertices = [
+        [plane(-1.0), -1.0, -1.0],
+        [plane(3.0), 3.0, -1.0],
+        [plane(-1.0), -1.0, 3.0],
+        [plane(3.0), 3.0, 3.0],
+    ];
+    let surface = BoundarySurface::new(
+        &vertices,
+        &[[0, 1, 2], [1, 3, 2]],
+        vec!["sheet".into()],
+        vec![0, 0],
+    )
+    .unwrap();
+    let data = compute(
+        &grid,
+        Boundary::Surface(Arc::new(surface)),
+        RigidPose::identity(),
+    );
+    let topology = grid.background().topology();
+    let centers = grid.background().geometry().centers();
+    let mut checked = 0;
+    let mut slot = 0;
+    for face in 0..topology.n_internal_faces() {
+        let cut = data.is_immersed_face()[face];
+        let owner = centers[topology.internal_owner()[face].index()];
+        let neighbour = centers[topology.internal_neighbour()[face].index()];
+        let coarse_to_fine = (owner[0] - 0.5).abs() < 1e-12 && (neighbour[0] - 1.25).abs() < 1e-12;
+        if coarse_to_fine {
+            // Only the fine cells at y = 0.25 lie past the sheet.
+            let across = (neighbour[1] - 0.25).abs() < 1e-12;
+            assert_eq!(cut, across, "coarse-to-fine face cut wrongly");
+            if across {
+                // The fine ray hits the sheet 0.1 away; the coarse side is
+                // completed from the sheet's plane, clamped to its segment.
+                let owner_distance = data.dist_owner_to_bnd()[slot];
+                assert!(owner_distance > 0.0 && owner_distance <= 0.75 + 1e-12);
+                assert!((data.dist_neighbour_to_bnd()[slot] - 0.1).abs() < 1e-9);
+                checked += 1;
+            }
+        }
+        if cut {
+            slot += 1;
+        }
+    }
+    assert_eq!(checked, 2);
+}

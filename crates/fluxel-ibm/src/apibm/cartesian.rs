@@ -65,3 +65,54 @@ pub(super) fn side(
         },
     )
 }
+
+/// Path from `local` along its axis ray to the plane of the opposite side's hit.
+///
+/// A plane parallel to the ray falls back to the hit's coordinate along the axis.
+/// The path is clamped to `[0, |other - local|]` along the axis.
+pub(super) fn complete(
+    grid: &GridContext,
+    local: usize,
+    other: usize,
+    axis: Axis,
+    sign: f64,
+    opposite: &SideHit,
+) -> Result<Option<SideHit>, IbmError> {
+    let cells = grid.background().geometry();
+    let center = cells.centers()[local];
+    let target = cells.centers()[other];
+    let ax = axis.as_index();
+    let max_dist = (target[ax] - center[ax]).abs();
+    let normal = opposite.normal;
+    let along = sign * normal[ax];
+    let offset: f64 = (0..3)
+        .map(|i| normal[i] * (opposite.point[i] - center[i]))
+        .sum();
+    let path = if along.abs() > 1e-12 {
+        offset / along
+    } else {
+        sign * (opposite.point[ax] - center[ax])
+    };
+    let distance = if path.is_finite() {
+        path.clamp(0.0, max_dist)
+    } else {
+        0.0
+    };
+    let mut point = center;
+    point[ax] += sign * distance;
+    let mut tangent = [0.0; 3];
+    tangent[ax] = sign;
+    finish(
+        grid,
+        local,
+        axis,
+        distance,
+        opposite.anchor,
+        opposite.patch,
+        HitGeometry {
+            point,
+            tangent,
+            normal,
+        },
+    )
+}

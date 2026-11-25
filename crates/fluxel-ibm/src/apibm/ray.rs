@@ -54,6 +54,28 @@ pub(super) fn side(
     }
 }
 
+/// Complete the side whose ray missed, from the hit of the opposite side.
+///
+/// The surface is taken as the plane of the triangle the opposite ray hit, and the
+/// missing side's path is where that plane meets its own axis ray, clamped to the
+/// segment between the two cell samples. Only Cartesian domains are completed; a
+/// cylindrical face returns `None` and stays an ordinary face.
+pub(super) fn complete(
+    grid: &GridContext,
+    local: usize,
+    other: usize,
+    axis: Axis,
+    sign: f64,
+    opposite: &SideHit,
+) -> Result<Option<SideHit>, IbmError> {
+    match grid.domain() {
+        SpatialDomain::Cartesian(_) => {
+            cartesian::complete(grid, local, other, axis, sign, opposite)
+        }
+        SpatialDomain::Cylindrical(_) => Ok(None),
+    }
+}
+
 pub(super) fn finish(
     grid: &GridContext,
     local: usize,
