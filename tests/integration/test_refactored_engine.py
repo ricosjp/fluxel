@@ -132,7 +132,9 @@ def test_snapshot_headers_and_patch_dicts_do_not_mutate_the_cache(
     session = manager.create_axis_projected_session(plane, 1)
     first = session.snapshot()
     shape = first.cell_centers.shape
-    first.cell_centers.reshape(first.cell_centers.size,)
+    first.cell_centers.reshape(
+        first.cell_centers.size,
+    )
     first.ap.is_immersed_face.reshape(1, -1)
     first.patch_name_to_id.clear()
     second = session.snapshot()
