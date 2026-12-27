@@ -16,7 +16,9 @@ use rayon::prelude::*;
 /// can cross one and miss the other. The missing side is then completed from the
 /// plane of the triangle the other ray hit (Cartesian domains; a cylindrical face
 /// still needs both rays). Leaving such a face uncut would join the two sides of
-/// the surface through it. Distances use world units and can be zero. The output
+/// the surface through it. Cartesian periodic faces accumulate distance across
+/// the seam and report hit points in the original domain. Distances use world
+/// units and can be zero. The output
 /// preserves topology face order and performs no fluid/solid classification or
 /// boundary-condition enforcement.
 ///
@@ -43,20 +45,27 @@ pub fn compute_apibm(
             if !mask.values()[owner] && !mask.values()[neighbour] {
                 return Ok(None);
             }
-            let axis = topology.internal_axis()[i];
-            let owner_hit = ray::side(grid, boundary, owner, neighbour, axis, 1.0, &triangles)?;
-            let neighbour_hit =
-                ray::side(grid, boundary, neighbour, owner, axis, -1.0, &triangles)?;
+            let forward = ray::FaceRay {
+                local: owner,
+                other: neighbour,
+                axis: topology.internal_axis()[i],
+                sign: 1.0,
+                wraps: topology.internal_winding()[i] != 0,
+            };
+            let backward = ray::FaceRay {
+                local: neighbour,
+                other: owner,
+                sign: -1.0,
+                ..forward
+            };
+            let owner_hit = ray::side(grid, boundary, forward, &triangles)?;
+            let neighbour_hit = ray::side(grid, boundary, backward, &triangles)?;
             Ok(match (owner_hit, neighbour_hit) {
                 (Some(owner_hit), Some(neighbour_hit)) => Some((owner_hit, neighbour_hit)),
-                (Some(owner_hit), None) => {
-                    ray::complete(grid, neighbour, owner, axis, -1.0, &owner_hit)?
-                        .map(|neighbour_hit| (owner_hit, neighbour_hit))
-                }
-                (None, Some(neighbour_hit)) => {
-                    ray::complete(grid, owner, neighbour, axis, 1.0, &neighbour_hit)?
-                        .map(|owner_hit| (owner_hit, neighbour_hit))
-                }
+                (Some(owner_hit), None) => ray::complete(grid, backward, &owner_hit)?
+                    .map(|neighbour_hit| (owner_hit, neighbour_hit)),
+                (None, Some(neighbour_hit)) => ray::complete(grid, forward, &neighbour_hit)?
+                    .map(|owner_hit| (owner_hit, neighbour_hit)),
                 (None, None) => None,
             })
         })

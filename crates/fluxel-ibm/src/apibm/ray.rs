@@ -26,31 +26,39 @@ pub(super) struct HitGeometry {
     pub normal: [f64; 3],
 }
 
+/// Directed side of a topology face, including its periodic connection.
+#[derive(Clone, Copy)]
+pub(super) struct FaceRay {
+    pub local: usize,
+    pub other: usize,
+    pub axis: Axis,
+    pub sign: f64,
+    pub wraps: bool,
+}
+
 /// Cast from one cell sample toward the other along that face's basis.
 ///
-/// Cartesian casts are straight world-axis rays. Cylindrical `r` and `z` casts
+/// Cartesian rays resume at the opposite domain edge on periodic faces.
+/// Cylindrical `r` and `z` casts
 /// follow `e_r` and `e_z`. A cylindrical `θ` cast follows the arc at the caster's
 /// own radius and height. Across a periodic seam the forward angle is measured
 /// with `rem_euclid`.
 pub(super) fn side(
     grid: &GridContext,
     boundary: &BoundaryState,
-    local: usize,
-    other: usize,
-    axis: Axis,
-    sign: f64,
+    ray: FaceRay,
     triangles: &[[[f64; 3]; 3]],
 ) -> Result<Option<SideHit>, IbmError> {
     if boundary.surface().is_none() {
         return Ok(None);
     }
     match grid.domain() {
-        SpatialDomain::Cartesian(_) => {
-            cartesian::side(grid, boundary, local, other, axis, sign, triangles)
+        SpatialDomain::Cartesian(geometry) => {
+            cartesian::Path::new(grid, geometry, ray).side(boundary, triangles)
         }
-        SpatialDomain::Cylindrical(_) => {
-            cylindrical::side(grid, boundary, local, other, axis, sign, triangles)
-        }
+        SpatialDomain::Cylindrical(_) => cylindrical::side(
+            grid, boundary, ray.local, ray.other, ray.axis, ray.sign, triangles,
+        ),
     }
 }
 
@@ -62,15 +70,12 @@ pub(super) fn side(
 /// cylindrical face returns `None` and stays an ordinary face.
 pub(super) fn complete(
     grid: &GridContext,
-    local: usize,
-    other: usize,
-    axis: Axis,
-    sign: f64,
+    ray: FaceRay,
     opposite: &SideHit,
 ) -> Result<Option<SideHit>, IbmError> {
     match grid.domain() {
-        SpatialDomain::Cartesian(_) => {
-            cartesian::complete(grid, local, other, axis, sign, opposite)
+        SpatialDomain::Cartesian(geometry) => {
+            cartesian::Path::new(grid, geometry, ray).complete(opposite)
         }
         SpatialDomain::Cylindrical(_) => Ok(None),
     }
