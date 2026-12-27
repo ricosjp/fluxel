@@ -12,6 +12,7 @@ import pytest
 from fluxel import (
     BoundingBox,
     CfdAxisProjectedMesh,
+    Cylindrical,
     FluxelManager,
     Forest,
     quaternion_from_axis_angle,
@@ -239,3 +240,25 @@ def test_manual_region_uses_the_automatic_policy() -> None:
     with pytest.raises(ValueError):
         forest.uniform_refinement(33)
     assert forest.num_cells() == 9
+
+
+def test_invalid_sector_wrap_is_rejected_before_commit() -> None:
+    domain = Cylindrical([0, 0, 0], 1, 2, 0, 1, 0, 1)
+    manager = FluxelManager(domain, [1, 4, 1], 0)
+    wrapped = [([1, 0.875, 0], [2, 0.125, 1], 1)]
+    with pytest.raises(ValueError, match="full-turn"):
+        manager.build_axis_projected_mesh(None, 0, wrapped)
+    with pytest.raises(ValueError, match="full-turn"):
+        manager.build_ghost_cell_mesh(None, 0, [1.5, 0.1, 0.5], wrapped)
+
+    regions = [([1, 0, 0], [2, 0.125, 1], 1)]
+    session = manager.create_axis_projected_session(None, 0, regions)
+    before = session.snapshot()
+    assert before.n_cells == 11
+    with pytest.raises(ValueError, match="full-turn"):
+        session.remesh(refinement_regions=wrapped, translation=[1, 0, 0])
+    assert tuple(session.translation) == (0, 0, 0)
+    assert np.shares_memory(
+        before.cell_centers, session.snapshot().cell_centers
+    )
+    assert_same_background(before, session.remesh())

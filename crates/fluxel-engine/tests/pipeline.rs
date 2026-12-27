@@ -171,6 +171,41 @@ fn manual_and_automatic_regions_match_and_reject_invalid_inputs() {
     assert_eq!(grid.num_cells(), 9);
 }
 #[test]
+fn cartesian_parameter_regions_require_ordered_y_bounds() {
+    let config = config([1; 3], 8);
+    let region = ParameterRegion::new([0.0, 0.75, 0.0], [1.0, 0.25, 1.0], 1).unwrap();
+    let plan = RefinementPlan::from_parameter(0, vec![region]).unwrap();
+    assert!(matches!(
+        build_apibm(&config, Boundary::None, plan),
+        Err(BuildError::InvalidInput(_))
+    ));
+}
+
+#[test]
+fn periodic_sector_still_rejects_wrapped_parameter_regions() {
+    let sector = MeshBuildConfig::cylindrical(
+        [0.0; 3],
+        1.0,
+        2.0,
+        0.0,
+        1.0,
+        0.0,
+        1.0,
+        [1, 4, 1],
+        0,
+        BuildLimits::default(),
+        [false, true, false],
+    )
+    .unwrap();
+    let region = ParameterRegion::new([1.0, 0.875, 0.0], [2.0, 0.125, 1.0], 1).unwrap();
+    let plan = RefinementPlan::from_parameter(0, vec![region]).unwrap();
+    assert!(matches!(
+        build_gcibm(&sector, Boundary::None, plan, [1.5, 0.1, 0.5]),
+        Err(BuildError::InvalidInput(_))
+    ));
+}
+
+#[test]
 fn cylindrical_build_uses_parameter_regions_and_rejects_world_boxes() {
     let config = MeshBuildConfig::cylindrical(
         [0.0; 3],
@@ -200,6 +235,15 @@ fn cylindrical_build_uses_parameter_regions_and_rejects_world_boxes() {
     )
     .unwrap();
     assert_eq!(refined.mesh.background().n_cells(), 11);
+    // A full-turn interval crossing the seam selects the first and last roots.
+    let wrapped = ParameterRegion::new([1.0, 6.0, 0.0], [2.0, 0.2, 1.0], 1).unwrap();
+    let refined = build_apibm(
+        &config,
+        Boundary::None,
+        RefinementPlan::from_parameter(0, vec![wrapped]).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(refined.mesh.background().n_cells(), 18);
     let world = RefinementRegion::new(BoundingBox::new([0.0; 3], [1.0; 3]).unwrap(), 1).unwrap();
     assert!(build_apibm(
         &config,
