@@ -51,9 +51,9 @@ fn refine_parameter_regions(
                 let cell = domain
                     .parameter_box(forest, id)
                     .map_err(|error| BuildError::InvalidInput(error.to_string()))?;
-                Ok(regions.iter().any(|region| {
-                    key.level() < region.level() && parameter_overlap(domain, cell, region)
-                }))
+                Ok(regions
+                    .iter()
+                    .any(|region| key.level() < region.level() && parameter_overlap(cell, region)))
             })
             .collect();
         let flags = flags?;
@@ -65,7 +65,7 @@ fn refine_parameter_regions(
     Ok(())
 }
 
-fn parameter_overlap(domain: &SpatialDomain, cell: ParameterBox, region: &ParameterRegion) -> bool {
+fn parameter_overlap(cell: ParameterBox, region: &ParameterRegion) -> bool {
     let min = region.min();
     let max = region.max();
     if !(cell.min[0] < max[0]
@@ -75,25 +75,12 @@ fn parameter_overlap(domain: &SpatialDomain, cell: ParameterBox, region: &Parame
     {
         return false;
     }
-    match domain {
-        SpatialDomain::Cartesian(_) => cell.min[1] < max[1] && min[1] < cell.max[1],
-        SpatialDomain::Cylindrical(geometry) => {
-            let start = geometry.theta_start();
-            let end = start + geometry.theta_extent();
-            if min[1] < max[1] {
-                cell.min[1] < max[1] && min[1] < cell.max[1]
-            } else if geometry.is_full_turn() {
-                angular_overlap(cell.min[1], cell.max[1], min[1], end)
-                    || angular_overlap(cell.min[1], cell.max[1], start, max[1])
-            } else {
-                false
-            }
-        }
+    if region.wraps() {
+        // Validation guarantees a full turn. A cell may overlap either side of the seam.
+        cell.min[1] < max[1] || min[1] < cell.max[1]
+    } else {
+        cell.min[1] < max[1] && min[1] < cell.max[1]
     }
-}
-
-fn angular_overlap(cell_min: f64, cell_max: f64, region_min: f64, region_max: f64) -> bool {
-    cell_min < region_max && region_min < cell_max
 }
 
 /// Build roots, refine surfaces and regions, balance, uniformly split, then extract topology.
@@ -105,11 +92,6 @@ pub(crate) fn build_grid(
     plan: &RefinementPlan,
 ) -> Result<GridContext, BuildError> {
     plan.validate(config)?;
-    if config.is_cylindrical() && !plan.regions.is_empty() {
-        return Err(BuildError::InvalidInput(
-            "cylindrical builds accept parameter regions, not world boxes".into(),
-        ));
-    }
     let domain = config.spatial_domain();
     let mut forest = Forest::with_periodic_cell_limit(
         config.base_res,

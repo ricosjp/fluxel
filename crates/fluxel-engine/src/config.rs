@@ -187,6 +187,9 @@ impl ParameterRegion {
     pub fn max(&self) -> [f64; 3] {
         self.max
     }
+    pub(crate) fn wraps(&self) -> bool {
+        self.max[1] < self.min[1]
+    }
     /// Requested level before final uniform refinement.
     pub fn level(&self) -> u8 {
         self.level
@@ -227,7 +230,7 @@ impl RefinementPlan {
     pub fn target_level(&self) -> u8 {
         self.target_level
     }
-    /// Reject requested levels whose sum with final uniform refinement exceeds MAX_LEVEL.
+    /// Validate combined levels and region compatibility before allocating the forest.
     pub(crate) fn validate(&self, config: &MeshBuildConfig) -> Result<(), BuildError> {
         let max = self
             .regions
@@ -237,6 +240,17 @@ impl RefinementPlan {
             .fold(self.target_level, u8::max);
         if max > MAX_LEVEL - config.leaf_refinement {
             return Err(fluxel_core::ForestError::LevelLimit.into());
+        }
+        if config.is_cylindrical() && !self.regions.is_empty() {
+            return Err(BuildError::InvalidInput(
+                "cylindrical builds accept parameter regions, not world boxes".into(),
+            ));
+        }
+        let full_turn = matches!(&config.domain, BuiltDomain::Cylindrical(g) if g.is_full_turn());
+        if !full_turn && self.parameter_regions.iter().any(ParameterRegion::wraps) {
+            return Err(BuildError::InvalidInput(
+                "wrapped parameter regions require a full-turn cylindrical domain".into(),
+            ));
         }
         Ok(())
     }
