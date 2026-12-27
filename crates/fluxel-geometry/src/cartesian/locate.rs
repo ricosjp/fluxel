@@ -11,52 +11,65 @@ use fluxel_core::Forest;
 /// or absent cells. The forest and geometry must have matching root resolutions.
 /// The returned index is local to the current forest ordering and can change after AMR.
 pub fn get_global_id_from_phys(forest: &Forest, geom: &Geometry, p: [f64; 3]) -> Option<usize> {
-    if !geom.bounding_box().contains(p) {
+    let bounds = geom.bounding_box();
+    if !bounds.contains(p) {
         return None;
     }
-    let dx = p[0] - geom.bounding_box().min()[0];
-    let dy = p[1] - geom.bounding_box().min()[1];
-    let dz = p[2] - geom.bounding_box().min()[2];
-
-    if dx < 0.0 || dy < 0.0 || dz < 0.0 {
-        return None;
-    }
-
-    let tx = (dx / geom.tree_size()[0]) as u32;
-    let ty = (dy / geom.tree_size()[1]) as u32;
-    let tz = (dz / geom.tree_size()[2]) as u32;
-
-    if tx >= geom.base_resolution()[0]
-        || ty >= geom.base_resolution()[1]
-        || tz >= geom.base_resolution()[2]
-    {
-        return None;
-    }
-
-    let tree_id = tx
-        + ty * geom.base_resolution()[0]
-        + tz * geom.base_resolution()[0] * geom.base_resolution()[1];
-    let local_x = dx % geom.tree_size()[0];
-    let local_y = dy % geom.tree_size()[1];
-    let local_z = dz % geom.tree_size()[2];
-
-    let max_logical = (1u64 << 32) as f64;
-    let lx = ((local_x / geom.tree_size()[0]) * max_logical) as u32;
-    let ly = ((local_y / geom.tree_size()[1]) * max_logical) as u32;
-    let lz = ((local_z / geom.tree_size()[2]) * max_logical) as u32;
-
-    if let Some(target_key) = forest.find_cell_containing(tree_id, lx, ly, lz) {
-        if let Ok(global_id) = forest.keys().binary_search(&target_key) {
-            return Some(global_id);
-        }
-    }
-    None
+    let [nx, ny, nz] = geom.base_resolution();
+    let split = |axis: usize, count: u32| {
+        // Derive the tree and its fractional offset from the same coordinate.
+        // A separate floating-point remainder can wrap to the opposite child.
+        let extent = bounds.max()[axis] - bounds.min()[axis];
+        let scaled = (p[axis] - bounds.min()[axis]) / extent * f64::from(count);
+        // contains() already excluded the upper face. An interior point can
+        // still round up to count, in which case it belongs to the last voxel.
+        let tree = (scaled as u32).min(count - 1);
+        let local = (scaled - f64::from(tree)) * (1_u64 << fluxel_sfc::MAX_LEVEL) as f64;
+        (tree, local.min(f64::from(u32::MAX)) as u32)
+    };
+    let (tx, lx) = split(0, nx);
+    let (ty, ly) = split(1, ny);
+    let (tz, lz) = split(2, nz);
+    let tree_id = tx + ty * nx + tz * nx * ny;
+    let key = forest.find_cell_containing(tree_id, lx, ly, lz)?;
+    forest.keys().binary_search(&key).ok()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::BoundingBox;
+
+    #[test]
+    fn root_boundary_belongs_to_the_first_child_of_the_next_tree() {
+        let base = [10, 1, 1];
+        let mut forest = Forest::new(base).unwrap();
+        forest.populate_root_cells();
+        forest.uniform_refinement(1).unwrap();
+        let bbox = BoundingBox::new([0.0; 3], [1.0; 3]).unwrap();
+        let geom = Geometry::new(bbox, base).unwrap();
+        let locate = |x| get_global_id_from_phys(&forest, &geom, [x, 0.25, 0.25]);
+
+        assert_eq!(locate(0.5_f64.next_down()), Some(4 * 8 + 1));
+        assert_eq!(locate(0.5), Some(5 * 8));
+        assert_eq!(locate(0.5_f64.next_up()), Some(5 * 8));
+    }
+
+    #[test]
+    fn rounded_upper_edge_stays_in_the_last_child_only_for_interior_points() {
+        let base = [1, 3, 1];
+        let mut forest = Forest::new(base).unwrap();
+        forest.populate_root_cells();
+        forest.uniform_refinement(1).unwrap();
+        let bbox = BoundingBox::new([0.0; 3], [1.0; 3]).unwrap();
+        let geom = Geometry::new(bbox, base).unwrap();
+        let locate = |y| get_global_id_from_phys(&forest, &geom, [0.25, y, 0.25]);
+
+        assert_eq!(locate(0.0), Some(0));
+        assert_eq!(locate(1.0_f64.next_down()), Some(2 * 8 + 2));
+        assert_eq!(locate(1.0), None);
+        assert_eq!(locate(1.0_f64.next_up()), None);
+    }
 
     #[test]
     fn maps_interior_point_to_single_root_cell() {

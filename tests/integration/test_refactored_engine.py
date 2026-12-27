@@ -70,6 +70,15 @@ def test_ap_gc_topology_and_array_contract(
     assert gc_mesh.gc_interp_stencil_weights.shape[1] == 8
 
 
+def test_seed_on_root_boundary_uses_the_correct_child(plane: str) -> None:
+    box = BoundingBox([0.0625, 0, 0], [1.0625, 1, 1])
+    manager = FluxelManager(box, [10, 1, 1], 1)
+    # The first child of root 5 spans [0.5625, 0.6125) and contains the wall.
+    with pytest.raises(ValueError, match="intersect"):
+        manager.build_ghost_cell_mesh(plane, 0, [0.5625, 0.25, 0.25])
+    manager.build_ghost_cell_mesh(plane, 0, [0.625, 0.25, 0.25])
+
+
 def test_none_has_no_boundary_under_any_pose(manager: FluxelManager) -> None:
     session = manager.create_axis_projected_session(None, 1)
     mesh = session.update_ib([-1e10, -1e10, -1e10])
