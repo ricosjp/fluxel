@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import warnings
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -74,3 +75,24 @@ def test_update_ib_accepts_axis_angle_quaternion(
         warn_outside_refinement=False,
     )
     assert list(session.rotation_quaternion) == pytest.approx(q)
+
+
+def test_update_ib_crosses_a_periodic_seam(tmp_path: Path) -> None:
+    wall = tmp_path / "wall.obj"
+    wall.write_text("v 0 -1 -1\nv 0 3 -1\nv 0 -1 3\nf 1 2 3\n")
+    manager = FluxelManager(
+        BoundingBox([0, 0, 0], [1, 1, 1]),
+        [4, 1, 1],
+        0,
+        periodic=(True, False, False),
+    )
+    session = manager.create_axis_projected_session(str(wall), 0)
+    for x, owner, neighbour in [(0.95, 0.075, 0.175), (0.05, 0.175, 0.075)]:
+        mesh = session.update_ib([x, 0, 0], copy=False)
+        np.testing.assert_array_equal(
+            mesh.ap.is_immersed_face, mesh.internal_faces_winding == 1
+        )
+        np.testing.assert_allclose(mesh.ap.dist_owner_to_bnd, [owner])
+        np.testing.assert_allclose(mesh.ap.dist_neighbour_to_bnd, [neighbour])
+        np.testing.assert_allclose(mesh.ap.owner_bnd_point[:, 0], [x])
+        np.testing.assert_allclose(mesh.ap.neighbour_bnd_point[:, 0], [x])

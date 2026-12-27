@@ -11,6 +11,10 @@ fn setup(scale: f64, sheets: &[f64]) -> (GridContext, Boundary) {
         Geometry::new(BoundingBox::new([0.0; 3], [scale; 3]).unwrap(), [2, 1, 1]).unwrap(),
     )
     .unwrap();
+    (grid, x_sheets(scale, sheets))
+}
+
+fn x_sheets(scale: f64, sheets: &[f64]) -> Boundary {
     let mut vertices = vec![];
     let mut indices = vec![];
     for &x in sheets {
@@ -29,12 +33,92 @@ fn setup(scale: f64, sheets: &[f64]) -> (GridContext, Boundary) {
         vec![0; sheets.len()],
     )
     .unwrap();
-    (grid, Boundary::Surface(Arc::new(surface)))
+    Boundary::Surface(Arc::new(surface))
 }
 fn compute(grid: &GridContext, boundary: Boundary, pose: RigidPose) -> ApIbmData {
     let state = BoundaryState::new(boundary, pose);
     let mask = classify_intersections(grid, &state).unwrap();
     compute_apibm(grid, &state, &mask).unwrap()
+}
+
+fn periodic_grid(nx: u32, refine_first: bool) -> GridContext {
+    let base = [nx, 1, 1];
+    let mut forest = Forest::with_periodic_axes(base, [true, false, false]).unwrap();
+    forest.populate_root_cells();
+    if refine_first {
+        let mut flags = vec![false; nx as usize];
+        flags[0] = true;
+        forest.refine_by_flags(&flags).unwrap();
+    }
+    let geometry = Geometry::new(BoundingBox::new([0.0; 3], [1.0; 3]).unwrap(), base).unwrap();
+    GridContext::new(forest, geometry).unwrap()
+}
+
+#[test]
+fn periodic_rays_reach_either_side_and_keep_world_hit_points() {
+    for (nx, wall, owner, neighbour) in [
+        (4, 0.05, 0.175, 0.075),
+        (4, 0.95, 0.075, 0.175),
+        (1, 0.05, 0.55, 0.45),
+        (4, 0.0, 0.125, 0.125),
+        (4, 1.0, 0.125, 0.125),
+    ] {
+        let grid = periodic_grid(nx, false);
+        let boundary = x_sheets(1.0, &[wall]);
+        let data = compute(&grid, boundary, RigidPose::identity());
+        assert_eq!(data.dist_owner_to_bnd().len(), 1);
+        assert_eq!(data.is_immersed_face().last(), Some(&true));
+        assert!((data.dist_owner_to_bnd()[0] - owner).abs() < 1e-12);
+        assert!((data.dist_neighbour_to_bnd()[0] - neighbour).abs() < 1e-12);
+        assert!((data.owner_bnd_point()[0][0] - wall).abs() < 1e-12);
+        assert!((data.neighbour_bnd_point()[0][0] - wall).abs() < 1e-12);
+    }
+}
+
+#[test]
+fn periodic_rays_stop_at_the_first_sheet_in_each_direction() {
+    let grid = periodic_grid(4, false);
+    let boundary = x_sheets(1.0, &[0.05, 0.95]);
+    let data = compute(&grid, boundary, RigidPose::identity());
+    assert_eq!(data.owner_bnd_anchor_id(), &[1]);
+    assert_eq!(data.neighbour_bnd_anchor_id(), &[0]);
+    assert!((data.dist_owner_to_bnd()[0] - 0.075).abs() < 1e-12);
+    assert!((data.dist_neighbour_to_bnd()[0] - 0.075).abs() < 1e-12);
+}
+
+#[test]
+fn periodic_rays_stop_at_the_edge_and_the_opposite_sample() {
+    let grid = periodic_grid(4, false);
+    // x=0.20 selects the first cell for testing but lies past its sample.
+    // x=1.05 is outside the physical domain and must not cut the seam.
+    let data = compute(&grid, x_sheets(1.0, &[0.20, 1.05]), RigidPose::identity());
+    assert_eq!(data.is_immersed_face(), &[true, false, false, false]);
+    assert_eq!(data.owner_bnd_anchor_id(), &[0]);
+}
+
+#[test]
+fn periodic_two_to_one_completion_uses_the_opposite_hits_periodic_image() {
+    // A small sheet covers one fine sample line at y=z=0.25. The coarse
+    // sample line at y=z=0.5 misses. Extending the plane x=0.025+0.1*y
+    // places its hit across the seam at x=0.075.
+    let grid = periodic_grid(2, true);
+    let surface = BoundarySurface::new(
+        &[[0.025, 0.0, 0.0], [0.1, 0.75, 0.0], [0.025, 0.0, 0.75]],
+        &[[0, 1, 2]],
+        vec!["wall".into()],
+        vec![0],
+    )
+    .unwrap();
+    let data = compute(
+        &grid,
+        Boundary::Surface(Arc::new(surface)),
+        RigidPose::identity(),
+    );
+    assert_eq!(data.dist_owner_to_bnd().len(), 1);
+    assert!((data.dist_owner_to_bnd()[0] - 0.325).abs() < 1e-12);
+    assert!((data.dist_neighbour_to_bnd()[0] - 0.075).abs() < 1e-12);
+    assert!((data.owner_bnd_point()[0][0] - 0.075).abs() < 1e-12);
+    assert!(!data.owner_near_boundary()[0]);
 }
 #[test]
 fn center_endpoint_and_length_units_are_preserved() {
