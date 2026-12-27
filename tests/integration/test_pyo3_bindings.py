@@ -31,6 +31,21 @@ def test_manager_accepts_periodic_axes() -> None:
     fluxel.FluxelManager(cylinder, (1, 4, 1), 0, periodic=(False, True, False))
 
 
+def test_single_root_periodic_faces_are_shared_by_both_methods() -> None:
+    box = fluxel.BoundingBox((0, 0, 0), (1, 1, 1))
+    manager = fluxel.FluxelManager(
+        box, (1, 1, 1), 1, periodic=(True, False, False)
+    )
+    ap = manager.build_axis_projected_mesh(None, 0)
+    gc = manager.build_ghost_cell_mesh(None, 0, (0.25, 0.25, 0.25))
+    for mesh in (ap, gc):
+        seam = (mesh.internal_faces_axis == 0) & (
+            mesh.internal_faces_min[:, 0] == 1
+        )
+        assert seam.sum() == 4
+        assert (mesh.internal_faces_winding == seam).all()
+
+
 def test_fluxel_module_exports_core_classes() -> None:
     for name in (
         "BoundingBox",

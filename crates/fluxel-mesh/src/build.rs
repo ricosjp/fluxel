@@ -40,7 +40,7 @@ pub(crate) fn build_background(
                     topology.internal_area.push(area);
                     topology
                         .internal_winding
-                        .push(winding(forest, id, neighbour, axis));
+                        .push(winding(forest, neighbour, axis));
                 }
             }
             Ok((measure, topology))
@@ -129,19 +129,18 @@ fn overlap_face(owner: ParameterBox, neighbour: ParameterBox, axis: usize) -> Pa
     ParameterBox { min, max }
 }
 
-fn winding(forest: &Forest, owner: usize, neighbour: usize, axis: Axis) -> i8 {
-    let periodic = forest.periodic_axes();
-    if !periodic[axis.as_index()] {
+fn winding(forest: &Forest, neighbour: usize, axis: Axis) -> i8 {
+    if !forest.periodic_axes()[axis.as_index()] {
         return 0;
     }
-    let base = forest.base_resolution();
-    let owner_tree = tree_component(forest.keys()[owner].tree_id(), base, axis);
-    let neighbour_tree = tree_component(forest.keys()[neighbour].tree_id(), base, axis);
-    if neighbour_tree < owner_tree {
-        1
-    } else {
-        0
+    // Internal faces always point in the positive direction. They wrap exactly
+    // when the neighbour starts at the global lower edge, even for a self-face.
+    let key = forest.keys()[neighbour];
+    if tree_component(key.tree_id(), forest.base_resolution(), axis) != 0 {
+        return 0;
     }
+    let cell = key.to_logical();
+    i8::from([cell.x, cell.y, cell.z][axis.as_index()] == 0)
 }
 
 fn tree_component(tree_id: u32, base: [u32; 3], axis: Axis) -> u32 {
@@ -242,8 +241,37 @@ mod tests {
             .background()
             .topology()
             .internal_winding()
-            .iter()
-            .any(|winding| *winding == 1));
+            .contains(&1));
+    }
+
+    #[test]
+    fn single_root_wraps_only_on_outer_faces_at_each_refinement_level() {
+        let mut forest = Forest::with_periodic_axes([1; 3], [true; 3]).unwrap();
+        forest.populate_root_cells();
+        let geometry =
+            Geometry::new(BoundingBox::new([0.0; 3], [1.0; 3]).unwrap(), [1; 3]).unwrap();
+
+        // First a self-connection, then uniform children, then one refined
+        // corner that splits one quadrant of each seam into four subfaces.
+        for (step, expected) in [1, 4, 7].into_iter().enumerate() {
+            if step > 0 {
+                let mut flags = vec![false; forest.num_cells()];
+                flags[0] = true;
+                forest.refine_by_flags(&flags).unwrap();
+            }
+            let grid = GridContext::new(forest.clone(), geometry.clone()).unwrap();
+            let topology = grid.background().topology();
+            let mut seams = [0; 3];
+            for i in 0..topology.n_internal_faces() {
+                let axis = topology.internal_axis()[i].as_index();
+                let at_edge = topology.internal_bounds()[i].min[axis] == 1.0;
+                assert_eq!(topology.internal_winding()[i], i8::from(at_edge));
+                if at_edge {
+                    seams[axis] += 1;
+                }
+            }
+            assert_eq!(seams, [expected; 3]);
+        }
     }
     #[test]
     fn cartesian_periodic_x_wraps_outer_faces() {
