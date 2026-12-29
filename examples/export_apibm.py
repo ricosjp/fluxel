@@ -505,10 +505,10 @@ def export_apibm_mesh(
     output_path : pathlib.Path
         Path to the output VTU file.
     """
-    # 1. セルメッシュの作成
+    # 1. Build the unstructured grid from cell corners.
     grid = mesh_to_unstructured_grid(mesh.cell_corners)
 
-    # セルデータの割り当て
+    # Attach cell data to the grid.
     x_bnd_type = bnd_type_for_axis(mesh, Axis.X)
     y_bnd_type = bnd_type_for_axis(mesh, Axis.Y)
     z_bnd_type = bnd_type_for_axis(mesh, Axis.Z)
@@ -520,11 +520,11 @@ def export_apibm_mesh(
     grid.cell_data["y_bnd_type"] = y_bnd_type
     grid.cell_data["z_bnd_type"] = z_bnd_type
 
-    # 保存
+    # Save the grid as a VTU file.
     grid.save(output_path)
     print(f"Saved APIBM mesh to {output_path}")
 
-    # 2. APIBM の 可視化 (デバッグ用)
+    # 2. Export APIBM debug data for visualization.
     parent_dir = output_path.parent
     output_prefix = output_path.stem
     export_apibm_debug_data(
@@ -552,7 +552,7 @@ if __name__ == "__main__":
 
     print("=== Fluxel One-Stop APIBM Mesh Generator ===")
 
-    # 1. ドメインの設定
+    # 1. Configure the computational domain.
     base_res = cfg.base_resolution
     target_level = cfg.target_level
     n_leaf_refinement = cfg.n_leaf_refinement
@@ -588,7 +588,7 @@ if __name__ == "__main__":
     print(f"Output VTU File: {output_path}")
     print(f"Refinement regions: {refinement_regions}")
 
-    # 2. FluxelManager の初期化
+    # 2. Initialize FluxelManager.
     if cfg.cylindrical is None:
         assert cfg.bounding_box is not None
         manager = FluxelManager(
@@ -616,7 +616,7 @@ if __name__ == "__main__":
     if not mesh_path.exists():
         raise SystemExit(f"Input mesh file does not exist: {mesh_path}")
 
-    # 3. メッシュの生成
+    # 3. Generate the mesh.
     print("\n Starting mesh generation...")
     t0 = time.time()
     mesh = manager.build_axis_projected_mesh(
@@ -625,7 +625,7 @@ if __name__ == "__main__":
     t1 = time.time()
     print(f"Mesh generation completed in {t1 - t0:.2f} seconds")
 
-    # 4. メッシュサマリーの出力
+    # 4. Print the mesh summary.
     if mesh.n_cells != len(mesh.cell_centers):
         raise ValueError("n_cells does not match the number of cell centers")
     num_cells = mesh.n_cells
@@ -655,6 +655,6 @@ if __name__ == "__main__":
     print(f"Patch IDs: {list(mesh.patch_name_to_id.values())}")
     print("====================")
 
-    # 5. メッシュの保存
+    # 5. Save the mesh.
     output_path.parent.mkdir(parents=True, exist_ok=True)
     export_apibm_mesh(mesh, output_path)

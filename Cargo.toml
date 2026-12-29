@@ -43,7 +43,7 @@ tempfile = "3.26.0"
 
 
 [profile.release]
-# CFD用のメッシュ生成において実行速度を最大化するための最適化設定
+# Optimize release builds for fast CFD mesh generation.
 opt-level = 3
 lto = "thin"
 # lto = "fat"

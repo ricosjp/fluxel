@@ -225,10 +225,10 @@ def export_gcibm_mesh(
     output_path : pathlib.Path
         Path to the output VTU file.
     """
-    # 1. セルメッシュの作成
+    # 1. Build the unstructured grid from cell corners.
     grid = mesh_to_unstructured_grid(mesh.cell_corners)
 
-    # セルデータの割り当て
+    # Attach cell data to the grid.
     is_ghost_cell = np.zeros(len(mesh.cell_centers), dtype=bool)
     is_ghost_cell[mesh.gc_cell_ids] = True
     grid.cell_data["cell_sizes"] = mesh.cell_sizes
@@ -236,11 +236,11 @@ def export_gcibm_mesh(
     grid.cell_data["is_fluid_cell"] = mesh.gc_is_fluid
     grid.cell_data["is_ghost_cell"] = is_ghost_cell
 
-    # 保存
+    # Save the grid as a VTU file.
     grid.save(output_path)
     print(f"Saved GCIBM mesh to {output_path}")
 
-    # 2. GCIBM の 可視化 (デバッグ用)
+    # 2. Export GCIBM debug data for visualization.
     parent_dir = output_path.parent
     output_prefix = output_path.stem
     export_gcibm_debug_data(
@@ -268,7 +268,7 @@ if __name__ == "__main__":
 
     print("=== Fluxel One-Stop GCIBM Mesh Generator ===")
 
-    # 1. ドメインの設定
+    # 1. Configure the computational domain.
     base_res = cfg.base_resolution
     target_level = cfg.target_level
     n_leaf_refinement = cfg.n_leaf_refinement
@@ -301,7 +301,7 @@ if __name__ == "__main__":
     print(f"Output VTU File: {output_path}")
     print(f"Fluid seed point: {fluid_seed}")
 
-    # 2. FluxelManager の初期化
+    # 2. Initialize FluxelManager.
     if cfg.cylindrical is None:
         assert cfg.bounding_box is not None
         manager = FluxelManager(
@@ -329,7 +329,7 @@ if __name__ == "__main__":
     if not mesh_path.exists():
         raise SystemExit(f"Input mesh file does not exist: {mesh_path}")
 
-    # 3. メッシュの生成
+    # 3. Generate the mesh.
     print("\n Starting mesh generation...")
     t0 = time.time()
     mesh = manager.build_ghost_cell_mesh(
@@ -338,7 +338,7 @@ if __name__ == "__main__":
     t1 = time.time()
     print(f"Mesh generation completed in {t1 - t0:.2f} seconds")
 
-    # 4. メッシュサマリーの出力
+    # 4. Print the mesh summary.
     num_cells = len(mesh.cell_centers)
     axis = mesh.internal_faces_axis
     num_x_faces = int(np.count_nonzero(axis == 0))
@@ -367,6 +367,6 @@ if __name__ == "__main__":
     print(f"Patch Names: {list(mesh.patch_name_to_id.keys())}")
     print("====================")
 
-    # 5. メッシュの保存
+    # 5. Save the mesh.
     output_path.parent.mkdir(parents=True, exist_ok=True)
     export_gcibm_mesh(mesh, output_path)
