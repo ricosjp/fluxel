@@ -50,7 +50,11 @@ Axes and rigid motion
 Rust
 ----
 
-Start with `fluxel_engine <../rust/fluxel_engine/index.html>`_.
+Start with `fluxel_cfd <../rust/fluxel_cfd/index.html>`_. The Cargo package
+is called ``fluxel-cfd``. It re-exports the engine and the types needed to
+configure a domain and a boundary. The default ``mesh-io`` feature adds STL
+and OBJ loading. For in-memory builds, disable default features.
+
 `build_apibm <../rust/fluxel_engine/fn.build_apibm.html>`_ and
 `build_gcibm <../rust/fluxel_engine/fn.build_gcibm.html>`_ return a mesh
 and a diagnostic report. Use ``Boundary::None`` to build a grid without a surface.
@@ -60,6 +64,8 @@ and a diagnostic report. Use ``Boundary::None`` to build a grid without a surfac
 
    * - Crate
      - Responsibility
+   * - `fluxel_cfd <../rust/fluxel_cfd/index.html>`_
+     - Single dependency for Rust applications
    * - `fluxel_sfc <../rust/fluxel_sfc/index.html>`_
      - Logical coordinates, Morton keys and levels
    * - `fluxel_core <../rust/fluxel_core/index.html>`_

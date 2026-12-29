@@ -62,11 +62,13 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo test -p fluxel-engine --no-default-features
+cargo test -p fluxel-cfd --no-default-features
 uv run --group test python -m pytest tests/integration
 make document
 ```
 
-The second Rust test command exercises the engine without file loading.
+The last two Rust test commands exercise the engine and the Rust entry
+point independently without file loading.
 The documentation build runs rustdoc and Sphinx with warnings treated as
 errors, executes the gallery, then runs `docs/tests/` against the generated
 HTML. Open `docs/build/html/index.html`. For headless Linux rendering, install

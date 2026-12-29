@@ -48,6 +48,14 @@ def test_crate_dependencies_follow_the_layer_boundaries() -> None:
             "fluxel-mesh",
             "fluxel-ibm",
         },
+        "fluxel-cfd": {
+            "fluxel-engine",
+            "fluxel-core",
+            "fluxel-sfc",
+            "fluxel-geometry",
+            "fluxel-mesh",
+            "fluxel-ibm",
+        },
         "fluxel-pyo3": {
             "fluxel-engine",
             "fluxel-geometry",

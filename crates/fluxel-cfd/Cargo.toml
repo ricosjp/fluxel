@@ -1,0 +1,23 @@
+[package]
+name = "fluxel-cfd"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+description.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = ["mesh-io"]
+mesh-io = ["fluxel-engine/mesh-io"]
+
+[dependencies]
+fluxel-core.workspace = true
+fluxel-engine.workspace = true
+fluxel-geometry.workspace = true
+fluxel-ibm.workspace = true
+fluxel-mesh.workspace = true
+fluxel-sfc.workspace = true

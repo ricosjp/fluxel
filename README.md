@@ -21,6 +21,7 @@ to build and check the documentation. Open `docs/build/html/index.html`.
 | `fluxel-mesh` | Immutable background topology and cell geometry, shared across methods |
 | `fluxel-ibm` | Validated boundary surfaces, intersection classification, APIBM and GCIBM payloads |
 | `fluxel-engine` | Build policy, file loading, manual AMR, reports, transactional sessions |
+| `fluxel-cfd` | Rust entry point for mesh generation and lower-level library access |
 | `fluxel-pyo3` | Existing Python API, error/warning translation, NumPy publication |
 
 The engine has no Python dependencies. STL/OBJ loading is enabled by its `mesh-io` feature; in-memory builds work without that feature. `fluxel-export` has been removed: topology is built once in `fluxel-mesh`, method-specific data belongs to `fluxel-ibm`, and the engine composes the results.
@@ -65,12 +66,17 @@ Updates are prepared without changing current state. Python conversion and warni
 
 ## Rust use
 
-```rust
-use fluxel_engine::{build_apibm, BuildLimits, MeshBuildConfig, RefinementPlan};
-use fluxel_geometry::BoundingBox;
-use fluxel_ibm::Boundary;
+Add the Rust package with `cargo add fluxel-cfd` after publication. To try
+this checkout from a separate Cargo project, use
+`cargo add --path /path/to/fluxel/crates/fluxel-cfd`. The Rust import name
+is `fluxel_cfd`.
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+```rust
+use fluxel_cfd::{
+    build_apibm, Boundary, BoundingBox, BuildError, BuildLimits, MeshBuildConfig, RefinementPlan,
+};
+
+fn main() -> Result<(), BuildError> {
     let config = MeshBuildConfig::new(
         BoundingBox::new([0.0; 3], [1.0; 3])?,
         [4; 3],
@@ -86,7 +92,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`Boundary::None` is explicit and creates no synthetic surface. `BoundarySurface::new` accepts in-memory vertices, triangles and patch assignments; `fluxel_engine::io::load_boundary` loads STL/OBJ. Results contain immutable background and payload data plus a report with refinement and GCIBM fallback diagnostics. `ApibmSession::prepare_update` / `prepare_remesh` and `commit` expose the same transactional lifecycle to Rust callers.
+`Boundary::None` builds a grid without a surface. `BoundarySurface::new`
+accepts in-memory vertices, triangles and patch assignments. The default
+`mesh-io` feature provides `fluxel_cfd::io::load_boundary` for STL and OBJ.
+Use `--no-default-features` when adding the package for in-memory work only.
+Results include immutable background and payload data plus a diagnostic
+report. For moving boundaries, use `ApibmSession::prepare_update` or
+`prepare_remesh`, then `commit` the candidate.
 
 Geometry supports Cartesian boxes, annular sectors and full-turn cylindrical grids.
 GCIBM uses weighted linear least-squares interpolation with an inverse-distance
@@ -99,6 +111,7 @@ transfer after remeshing to the solver.
 ```sh
 cargo test --workspace
 cargo test -p fluxel-engine --no-default-features
+cargo test -p fluxel-cfd --no-default-features
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all --check
 uv run maturin develop --release

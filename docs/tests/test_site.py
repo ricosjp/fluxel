@@ -58,6 +58,7 @@ def test_api_links_and_public_names() -> None:
     mesh = page("api/generated/fluxel.CfdAxisProjectedMesh.html")
     assert mesh.find(id="fluxel.CfdAxisProjectedMesh.internal_faces_winding")
     assert "builtins.FluxelManager" not in manager.get_text()
+    assert (SITE / "rust/fluxel_cfd/index.html").is_file()
     assert (SITE / "rust/fluxel_engine/fn.build_apibm.html").is_file()
 
 

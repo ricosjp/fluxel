@@ -1,7 +1,15 @@
 # Getting started
 
-Generate your first mesh in a Python interpreter. The first example needs only
-Fluxel and NumPy. You can add a surface or a visualization later.
+Generate your first mesh in Python or Rust. Both examples refine half a unit
+cube and check the result before introducing any surface geometry.
+
+## Use Fluxel in Rust
+
+From your Cargo project, add the Rust package with `cargo add fluxel-cfd`
+once it is published. To use a local checkout, run
+`cargo add --path /path/to/fluxel/crates/fluxel-cfd` instead.
+Open `fluxel_cfd` in the [API reference](../api/index.rst) for a Rust
+example that builds nine cells without a Python runtime.
 
 ## Install the Python package
 
