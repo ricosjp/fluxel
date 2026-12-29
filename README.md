@@ -2,13 +2,22 @@
 
 A hierarchical grid mesh generator for CFD solvers, with a Rust AMR and immersed-boundary engine and Python bindings built using PyO3 and Maturin.
 
+## Getting started
+
+Install the Python package with `python -m pip install fluxel-cfd` (Python 3.12+).
+Try the [nine-cell example](docs/snippets/quickstart.py) or read the
+[installation guide](docs/source/getting_started/index.md).
+
+From a checkout with uv, stable Rust and a C linker, run `make document`
+to build and check the documentation. Open `docs/build/html/index.html`.
+
 ## Workspace layout
 
 | Crate | Responsibility |
 |-------|----------------|
 | `fluxel-sfc` | Morton keys and logical cells |
 | `fluxel-core` | Forest, neighbours, refinement, coarsening, validated 2:1 balance |
-| `fluxel-geometry` | Physical bounds, Cartesian mapping, point location, rigid poses |
+| `fluxel-geometry` | Cartesian and cylindrical mappings, geometric measures, point location, rigid poses |
 | `fluxel-mesh` | Immutable background topology and cell geometry, shared across methods |
 | `fluxel-ibm` | Validated boundary surfaces, intersection classification, APIBM and GCIBM payloads |
 | `fluxel-engine` | Build policy, file loading, manual AMR, reports, transactional sessions |
@@ -61,19 +70,29 @@ use fluxel_engine::{build_apibm, BuildLimits, MeshBuildConfig, RefinementPlan};
 use fluxel_geometry::BoundingBox;
 use fluxel_ibm::Boundary;
 
-let config = MeshBuildConfig::new(
-    BoundingBox::new([0.0; 3], [1.0; 3])?,
-    [4; 3],
-    0,
-    BuildLimits { max_cells: 1_000_000 },
-)?;
-let result = build_apibm(&config, Boundary::None, RefinementPlan::new(0, vec![])?)?;
-let centers = result.mesh.background().geometry().centers();
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let config = MeshBuildConfig::new(
+        BoundingBox::new([0.0; 3], [1.0; 3])?,
+        [4; 3],
+        0,
+        BuildLimits { max_cells: 1_000_000 },
+        [false; 3], // periodic axes
+    )?;
+    let plan = RefinementPlan::new(0, vec![])?;
+    let result = build_apibm(&config, Boundary::None, plan)?;
+    let centers = result.mesh.background().geometry().centers();
+    assert_eq!(centers.len(), 64);
+    Ok(())
+}
 ```
 
 `Boundary::None` is explicit and creates no synthetic surface. `BoundarySurface::new` accepts in-memory vertices, triangles and patch assignments; `fluxel_engine::io::load_boundary` loads STL/OBJ. Results contain immutable background and payload data plus a report with refinement and GCIBM fallback diagnostics. `ApibmSession::prepare_update` / `prepare_remesh` and `commit` expose the same transactional lifecycle to Rust callers.
 
-Geometry currently supports Cartesian grids. GCIBM retains the existing weighted linear least-squares interpolation and inverse-distance fallback; fallback and unresolved-stencil counts are reported. Fluxel supplies geometry and constraint candidates, leaving boundary conditions and solution transfer after remeshing to the solver.
+Geometry supports Cartesian boxes, annular sectors and full-turn cylindrical grids.
+GCIBM uses weighted linear least-squares interpolation with an inverse-distance
+fallback. Rust reports fallback and unresolved-stencil counts. Fluxel supplies
+geometry and constraint candidates, leaving boundary conditions and solution
+transfer after remeshing to the solver.
 
 ## Development
 
