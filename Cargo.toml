@@ -12,7 +12,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.3.2"
+version = "0.3.3"
 edition = "2021"
 description = "Adaptive Cartesian and cylindrical meshes with immersed boundaries for CFD solvers"
 license = "Apache-2.0"
@@ -24,12 +24,12 @@ categories = ["science", "algorithms"]
 
 [workspace.dependencies]
 # Cargo uses the local paths in this workspace and the versions on crates.io.
-fluxel-sfc = { path = "crates/fluxel-sfc", version = "0.3.2" }
-fluxel-core = { path = "crates/fluxel-core", version = "0.3.2" }
-fluxel-geometry = { path = "crates/fluxel-geometry", version = "0.3.2" }
-fluxel-mesh = { path = "crates/fluxel-mesh", version = "0.3.2" }
-fluxel-ibm = { path = "crates/fluxel-ibm", version = "0.3.2" }
-fluxel-engine = { path = "crates/fluxel-engine", version = "0.3.2", default-features = false }
+fluxel-sfc = { path = "crates/fluxel-sfc", version = "0.3.3" }
+fluxel-core = { path = "crates/fluxel-core", version = "0.3.3" }
+fluxel-geometry = { path = "crates/fluxel-geometry", version = "0.3.3" }
+fluxel-mesh = { path = "crates/fluxel-mesh", version = "0.3.3" }
+fluxel-ibm = { path = "crates/fluxel-ibm", version = "0.3.3" }
+fluxel-engine = { path = "crates/fluxel-engine", version = "0.3.3", default-features = false }
 
 # Threading libraries
 rayon = "1.11.0"
