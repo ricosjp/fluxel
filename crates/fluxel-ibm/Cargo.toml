@@ -3,11 +3,18 @@ name = "fluxel-ibm"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
+description = "Axis-projected and ghost-cell immersed boundary methods for Fluxel"
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
 # Fluxel crates
-fluxel-core = { path = "../fluxel-core" }
-fluxel-geometry = { path = "../fluxel-geometry" }
+fluxel-core.workspace = true
+fluxel-geometry.workspace = true
+fluxel-mesh.workspace = true
 
 # Threading libraries
 rayon.workspace = true
@@ -15,4 +22,3 @@ rayon.workspace = true
 parry3d-f64.workspace = true
 # Linear algebra libraries
 nalgebra = "0.34.2"
-fluxel-mesh = { path = "../fluxel-mesh" }

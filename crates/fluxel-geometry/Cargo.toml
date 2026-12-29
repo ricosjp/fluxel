@@ -3,7 +3,13 @@ name = "fluxel-geometry"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
+description = "Cartesian and cylindrical coordinates, geometry and cell measures for Fluxel"
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
-fluxel-sfc = { path = "../fluxel-sfc" }
-fluxel-core = { path = "../fluxel-core" }
+fluxel-sfc.workspace = true
+fluxel-core.workspace = true

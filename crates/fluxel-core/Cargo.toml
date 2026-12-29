@@ -3,7 +3,13 @@ name = "fluxel-core"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
+description = "Adaptive octree forests, neighbour queries and 2:1 balancing for Fluxel"
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
-fluxel-sfc = { path = "../fluxel-sfc" }
+fluxel-sfc.workspace = true
 rayon.workspace = true

@@ -3,13 +3,19 @@ name = "fluxel-engine"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
+description = "Adaptive mesh generation and moving-boundary sessions for Fluxel"
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
-fluxel-core = { path = "../fluxel-core" }
-fluxel-sfc = { path = "../fluxel-sfc" }
-fluxel-geometry = { path = "../fluxel-geometry" }
-fluxel-mesh = { path = "../fluxel-mesh" }
-fluxel-ibm = { path = "../fluxel-ibm" }
+fluxel-core.workspace = true
+fluxel-sfc.workspace = true
+fluxel-geometry.workspace = true
+fluxel-mesh.workspace = true
+fluxel-ibm.workspace = true
 rayon.workspace = true
 stl_io = { version = "0.10.0", optional = true }
 wavefront_obj = { version = "11.0.0", optional = true }

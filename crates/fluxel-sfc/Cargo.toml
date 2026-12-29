@@ -3,7 +3,9 @@ name = "fluxel-sfc"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
-description = "SFC (Space Filling Curve) and Key management for Fluxel"
-
-[dependencies]
-# No external dependencies for now for SFC core
+description = "Morton keys and logical octree coordinates for Fluxel"
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true

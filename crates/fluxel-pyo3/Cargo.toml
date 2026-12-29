@@ -3,13 +3,18 @@ name = "fluxel-pyo3"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
+description = "Python bindings for the Fluxel mesh generator"
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+publish = false
 
 [dependencies]
 # Fluxel crates
-fluxel-geometry = { path = "../fluxel-geometry" }
-fluxel-ibm = { path = "../fluxel-ibm" }
-fluxel-mesh = { path = "../fluxel-mesh" }
-fluxel-engine = { path = "../fluxel-engine", features = ["mesh-io"] }
+fluxel-geometry.workspace = true
+fluxel-ibm.workspace = true
+fluxel-mesh.workspace = true
+fluxel-engine = { workspace = true, features = ["mesh-io"] }
 
 # Python bindings
 pyo3 = { version = "0.28.2", features = ["abi3-py39", "extension-module"] }

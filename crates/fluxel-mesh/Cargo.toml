@@ -3,8 +3,14 @@ name = "fluxel-mesh"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
+description = "Cell geometry and face connectivity for Fluxel meshes"
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
-fluxel-core = { path = "../fluxel-core" }
-fluxel-geometry = { path = "../fluxel-geometry" }
+fluxel-core.workspace = true
+fluxel-geometry.workspace = true
 rayon.workspace = true
