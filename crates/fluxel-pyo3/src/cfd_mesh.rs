@@ -371,7 +371,8 @@ pub struct CfdAxisProjectedMesh {
     /// Coordinate-aligned widths: float64 (n_cells, 3).
     ///
     /// Cartesian widths are the edge lengths. Cylindrical widths are
-    /// `[Δr, r Δθ, Δz]`. Their product is not the cell volume.
+    /// ``[Δr, r_mid Δθ, Δz]`` using the radial midpoint. For integration,
+    /// use ``cell_volumes``.
     pub cell_sizes: Py<PyArray2<f64>>,
     /// Exact cell volumes: float64 (n_cells,).
     pub cell_volumes: Py<PyArray1<f64>>,
@@ -526,7 +527,8 @@ pub struct CfdGhostCellMesh {
     /// Coordinate-aligned widths: float64 (n_cells, 3).
     ///
     /// Cartesian widths are the edge lengths. Cylindrical widths are
-    /// `[Δr, r Δθ, Δz]`. Their product is not the cell volume.
+    /// ``[Δr, r_mid Δθ, Δz]`` using the radial midpoint. For integration,
+    /// use ``cell_volumes``.
     pub cell_sizes: Py<PyArray2<f64>>,
     /// Exact cell volumes: float64 (n_cells,).
     pub cell_volumes: Py<PyArray1<f64>>,

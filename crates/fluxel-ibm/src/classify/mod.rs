@@ -1,6 +1,6 @@
 //! Intersection is independent of the GCIBM fluid/solid classification.
 //!
-//! [`cartesian`] tests cell boxes. [`cylindrical`] tests annular wedges.
+//! Cartesian queries test cell boxes. Cylindrical queries test annular wedges.
 //! [`classify_intersections`] chooses one from the grid's spatial domain.
 
 mod cartesian;

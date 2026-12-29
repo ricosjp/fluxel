@@ -130,7 +130,8 @@ class ICfdMesh(Protocol):
         Coordinate-aligned widths: float64 (n_cells, 3).
 
         Cartesian widths are edge lengths. Cylindrical widths are
-        ``[Δr, r Δθ, Δz]``. Their product is not the cell volume.
+        ``[Δr, r_mid Δθ, Δz]`` using the radial midpoint. For integration,
+        use ``cell_volumes``.
         """
         ...
     @property
@@ -295,7 +296,8 @@ class CfdGhostCellMesh(ICfdMesh):
         Coordinate-aligned widths: float64 (n_cells, 3).
 
         Cartesian widths are edge lengths. Cylindrical widths are
-        ``[Δr, r Δθ, Δz]``. Their product is not the cell volume.
+        ``[Δr, r_mid Δθ, Δz]`` using the radial midpoint. For integration,
+        use ``cell_volumes``.
         """
         ...
     @property
@@ -627,7 +629,8 @@ class CfdAxisProjectedMesh(ICfdMesh):
         Coordinate-aligned widths: float64 (n_cells, 3).
 
         Cartesian widths are edge lengths. Cylindrical widths are
-        ``[Δr, r Δθ, Δz]``. Their product is not the cell volume.
+        ``[Δr, r_mid Δθ, Δz]`` using the radial midpoint. For integration,
+        use ``cell_volumes``.
         """
         ...
     @property

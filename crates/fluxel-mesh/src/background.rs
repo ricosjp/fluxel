@@ -125,7 +125,8 @@ impl CellGeometry {
     /// Coordinate-aligned widths of each background cell.
     ///
     /// Cartesian widths are the edge lengths. Cylindrical widths are
-    /// `[Δr, r Δθ, Δz]`, not the world AABB and not a volume factorization.
+    /// `[Δr, r_mid Δθ, Δz]` using the radial midpoint. For integration, use
+    /// [`Self::volumes`].
     pub fn sizes(&self) -> &[[f64; 3]] {
         &self.sizes
     }

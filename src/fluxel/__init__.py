@@ -60,7 +60,8 @@ class ICfdMesh(Protocol):
         Coordinate-aligned widths: float64 (n_cells, 3).
 
         Cartesian widths are the edge lengths. Cylindrical widths are
-        ``[Δr, r Δθ, Δz]``. Their product is not the cylindrical cell volume.
+        ``[Δr, r_mid Δθ, Δz]`` using the radial midpoint. For integration,
+        use ``cell_volumes``.
         """
         ...
 

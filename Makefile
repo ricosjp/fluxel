@@ -28,6 +28,9 @@ DOCS_HTML := docs/build/html
 
 .PHONY: document
 document:
+	RUSTDOCFLAGS="$(RUSTDOCFLAGS) -D warnings" cargo doc --workspace --no-deps --target-dir docs/build/cargo
+	mkdir -p $(DOCS_HTML)/rust
+	cp -R docs/build/cargo/doc/. $(DOCS_HTML)/rust/
 	$(DOCS_RUN) sphinx-build -E -W --keep-going -b html -d docs/build/doctrees docs/source $(DOCS_HTML)
 	$(DOCS_RUN) python -m pytest -q docs/tests
 

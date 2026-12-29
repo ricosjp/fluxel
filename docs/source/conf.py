@@ -7,10 +7,17 @@ author = "RICOS Co. Ltd."
 version = release = package_version("fluxel-cfd")
 extensions = [
     "myst_parser",
+    "sphinx.ext.autodoc",
+    "sphinx.ext.autosummary",
+    "numpydoc",
     "sphinx.ext.mathjax",
     "sphinx_copybutton",
     "sphinxcontrib.mermaid",
 ]
+templates_path = ["_templates"]
+autosummary_generate = ["api/index.rst"]
+numpydoc_show_class_members = False
+autodoc_member_order = "bysource"
 myst_enable_extensions = ["colon_fence", "dollarmath"]
 html_theme = "pydata_sphinx_theme"
 html_title = f"Fluxel {release}"
