@@ -47,13 +47,15 @@ Reflect samples across a closed obstacle and locate the interpolation rows.
 
 Fluxel supplies geometry, face connectivity and boundary data. Your solver
 chooses the boundary conditions and transfers fields after a remesh.
-Read the [API reference](api/index.rst) to find the Python and Rust entry points.
+Start with the [mesh data structure](guide/arrays.md) and use the
+[API reference](api/index.rst) to find the Python and Rust entry points.
 
 ```{toctree}
 :hidden:
 :maxdepth: 2
 
 Get started <getting_started/index>
+guide/index
 Gallery <gallery/index>
 API <api/index>
 ```

@@ -3,6 +3,7 @@
 import runpy
 from pathlib import Path
 
+import numpy as np
 import pytest
 from bs4 import BeautifulSoup
 from PIL import Image
@@ -71,3 +72,23 @@ def test_gallery_renders_all_examples() -> None:
             assert rendered.convert("L").getextrema()[0] < 180
             if "moving" in script.name:
                 assert rendered.n_frames > 1
+
+
+def test_solver_examples() -> None:
+    samples = SITE.parents[1] / "snippets"
+    arrays = runpy.run_path(str(samples / "solver_arrays.py"))
+    assert arrays["faces"].size > 0
+    assert arrays["owners"].shape == arrays["distances"].shape
+    assert arrays["weights"].shape == (len(arrays["ghosts"]), 8)
+    assert len(arrays["ghosts"]) == 10
+    assert np.count_nonzero(arrays["usable"]) == 5
+    empty = arrays["manager"].build_ghost_cell_mesh(None, 0, [-1.5, 0, 0.5])
+    assert empty.gc_is_fluid.all()
+    assert empty.gc_interp_stencil_weights.shape == (0, 8)
+    session = runpy.run_path(str(samples / "session.py"))
+    assert np.shares_memory(
+        session["before"].cell_centers, session["after"].cell_centers
+    )
+    assert not np.shares_memory(
+        session["after"].cell_centers, session["rebuilt"].cell_centers
+    )
