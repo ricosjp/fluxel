@@ -23,14 +23,13 @@ lint:
 test:
 	cargo llvm-cov nextest
 
-# # For headless CI: install xvfb and run ``xvfb-run make document``.
-# .PHONY: document
-# document:
-# 	rm -rf docs/build || true
-# 	rm -rf docs/source/api_reference/generated/ || true
-# 	rm -rf docs/source/example_gallery/auto_examples || true
-# 	rm docs/source/sg_execution_times.rst || true
-# 	uv run sphinx-build docs/source docs/build -b html
+DOCS_RUN ?= uv run --group docs --group test
+DOCS_HTML := docs/build/html
+
+.PHONY: document
+document:
+	$(DOCS_RUN) sphinx-build -E -W --keep-going -b html -d docs/build/doctrees docs/source $(DOCS_HTML)
+	$(DOCS_RUN) python -m pytest -q docs/tests
 
 .PHONY: benchmark
 benchmark:

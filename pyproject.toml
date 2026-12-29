@@ -45,6 +45,11 @@ test = [
 ]
 lint = ["ruff"]
 docs = [
+    { include-group = "examples" },
+    "beautifulsoup4",
+    "pillow",
+    "myst-parser",
+    "matplotlib",
     "sphinx",
     "pydata-sphinx-theme",
     "sphinx-gallery",
