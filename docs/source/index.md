@@ -49,6 +49,8 @@ Fluxel supplies geometry, face connectivity and boundary data. Your solver
 chooses the boundary conditions and transfers fields after a remesh.
 Start with the [mesh data structure](guide/arrays.md) and use the
 [API reference](api/index.rst) to find the Python and Rust entry points.
+The [numerical methods](theory/index.md) explain the geometry and interpolation.
+The [development guide](developer/index.md) traces the build through the Rust crates.
 
 ```{toctree}
 :hidden:
@@ -58,4 +60,6 @@ Get started <getting_started/index>
 guide/index
 Gallery <gallery/index>
 API <api/index>
+Theory <theory/index>
+developer/index
 ```

@@ -2,6 +2,7 @@
 
 import runpy
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 import numpy as np
 import pytest
@@ -92,3 +93,24 @@ def test_solver_examples() -> None:
     assert not np.shares_memory(
         session["after"].cell_centers, session["rebuilt"].cell_centers
     )
+
+
+def test_methods_and_development() -> None:
+    for topic in ("grid", "immersed"):
+        assert page(f"theory/{topic}.html").select_one("main .math")
+    assert page("developer/index.html").select_one("main .mermaid")
+
+
+def test_local_links() -> None:
+    broken = []
+    for source in SITE.rglob("*.html"):
+        path = source.relative_to(SITE)
+        if path.parts[0] == "rust":
+            continue
+        for tag in page(str(path)).select("a[href], img[src]"):
+            target = urlsplit(tag.get("href") or tag.get("src") or "")
+            if target.scheme or target.netloc or not target.path:
+                continue
+            if not (source.parent / unquote(target.path)).is_file():
+                broken.append((path, target.path))
+    assert not broken

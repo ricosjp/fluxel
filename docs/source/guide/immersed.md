@@ -48,4 +48,5 @@ Rust reports `unresolved_stencils` and `interpolation_fallbacks` in
 
 Without a surface a valid seed is still required. Every cell is fluid,
 and the interpolation arrays keep their shape `(0, 8)`.
-See [the reflected samples](../gallery/plot_05_ghost.rst).
+See [the reflected samples](../gallery/plot_05_ghost.rst) and
+[the interpolation formula](../theory/immersed.md).
