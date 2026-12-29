@@ -1,0 +1,85 @@
+html[data-theme="light"] {
+  --pst-color-primary: #096d70;
+  --pst-color-link: #08646a;
+  --pst-color-link-hover: #174590;
+}
+html[data-theme="dark"] {
+  --pst-color-primary: #5adcc6;
+  --pst-color-link: #78dfd1;
+  --pst-color-link-hover: #96c9ff;
+}
+.navbar-brand .logo__image {
+  width: 2.25rem;
+  height: 2.25rem;
+  color-scheme: light;
+}
+html[data-theme="dark"] .navbar-brand .logo__image { color-scheme: dark; }
+.navbar-brand .title {
+  font-size: 1.5rem;
+  font-weight: 750;
+  letter-spacing: -.045em;
+}
+.bd-article h1, .bd-article h2 { font-weight: 680; letter-spacing: -.035em; }
+.bd-article h1 { font-size: clamp(2rem, 4vw, 2.75rem); }
+.bd-article code.literal { overflow-wrap: anywhere; }
+.bd-article table { font-size: .94rem; }
+.bd-article img.sphx-glr-single-img, .bd-article figure img { border-radius: .75rem; }
+#fluxel > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+#fluxel .fluxel-hero {
+  display: grid;
+  grid-template-columns: 1.08fr 1fr;
+  align-items: center;
+  padding: clamp(1.25rem, 4vw, 3.1rem);
+  background: #f2f7fa;
+  color: #29485d;
+  border-radius: 1rem;
+  gap: 1rem;
+}
+.fluxel-hero .intro p:first-child {
+  color: #096d70;
+  font-size: .83rem;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+.fluxel-hero .intro p:nth-child(2) {
+  font-size: clamp(2rem, 3.3vw, 2.75rem);
+  line-height: 1.06;
+  font-weight: 740;
+  color: #123148;
+  letter-spacing: -.05em;
+}
+.fluxel-hero .intro p:last-child { margin-bottom: 0; }
+.fluxel-hero a, .fluxel-hero a:hover { color: #075e63; }
+.fluxel-hero .intro p:last-child a:first-child {
+  display: inline-block;
+  padding: .6rem 1rem;
+  background: #096d70;
+  color: white;
+  border-radius: .45rem;
+  text-decoration: none;
+  margin: .3rem .9rem .3rem 0;
+  font-weight: 650;
+}
+.fluxel-hero .intro p:last-child a:first-child:hover { background: #134f60; }
+.fluxel-hero figure { margin: 0; }
+.fluxel-hero figure img { width: 100%; background: transparent !important; }
+.fluxel-hero figcaption { text-align: center; }
+#fluxel .fluxel-hero figcaption a { color: #075e63; font-weight: 550; }
+.routes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 1.2rem;
+}
+#fluxel .route {
+  padding: 1rem 1rem .35rem;
+  border-top: .2rem solid #1c9e91;
+  background: var(--pst-color-surface);
+}
+#fluxel .route:nth-child(2) { border-color: #407dc1; }
+#fluxel .route:nth-child(3) { border-color: #e79538; }
+.route a { font-weight: 670; }
+.route p:first-child { margin-bottom: .4rem; font-size: 1.1rem; }
+@media (max-width: 760px) {
+  #fluxel .fluxel-hero { grid-template-columns: 1fr; }
+  .fluxel-hero figure img { max-height: 15rem; object-fit: contain; }
+}

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from bs4 import BeautifulSoup
+from PIL import Image
 
 import fluxel
 
@@ -21,6 +22,16 @@ def test_home_page() -> None:
     home = page("index.html")
     assert "Fluxel" in home.title.get_text()
     assert home.select_one("main h1") is not None
+
+
+def test_site_logo() -> None:
+    home = page("index.html")
+    brand = home.select_one("header .navbar-brand")
+    assert brand.get_text(strip=True) == "Fluxel"
+    icon = home.select_one('link[rel~="icon"]')
+    assert icon is not None
+    assert (SITE / icon["href"]).is_file()
+    assert {img["src"] for img in brand.select("img")} == {icon["href"]}
 
 
 def test_quickstart(capsys: pytest.CaptureFixture[str]) -> None:
@@ -46,3 +57,17 @@ def test_api_links_and_public_names() -> None:
     assert mesh.find(id="fluxel.CfdAxisProjectedMesh.internal_faces_winding")
     assert "builtins.FluxelManager" not in manager.get_text()
     assert (SITE / "rust/fluxel_engine/fn.build_apibm.html").is_file()
+
+
+def test_gallery_renders_all_examples() -> None:
+    scripts = list((SITE.parents[1] / "examples").glob("plot_*.py"))
+    assert scripts
+    for script in scripts:
+        gallery = page(f"gallery/{script.stem}.html")
+        image = gallery.select_one("main img.sphx-glr-single-img")
+        assert image, script
+        with Image.open(SITE / "gallery" / image["src"]) as rendered:
+            assert rendered.width >= 600
+            assert rendered.convert("L").getextrema()[0] < 180
+            if "moving" in script.name:
+                assert rendered.n_frames > 1

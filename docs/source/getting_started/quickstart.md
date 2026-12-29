@@ -16,6 +16,12 @@ Expected output
 
 ## Read the result
 
+```{figure} /gallery/images/sphx_glr_plot_01_cells_001.png
+:alt: Two equal cells on the left. On the right, eight teal children replace one of them.
+
+The [split cube example](../gallery/plot_01_cells.rst) draws both meshes from their world corners.
+```
+
 - **9 cells.** The left root becomes eight children. The right root touches
   the refinement box on a face only, so it stays intact.
 - **4 coarse-fine faces.** Four small faces cover the left side of the coarse

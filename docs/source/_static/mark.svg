@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" fill="#00aa93">
+  <title>Fluxel</title>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      svg { fill: #3cdbc1 }
+      #inner { fill: #8ebfff }
+    }
+  </style>
+  <path d="M0 35V17A16 16 0 0 1 16 1H26V9H16A9 9 0 0 0 7 18V35Z"/>
+  <path id="inner" fill="#163f6b" d="M9 35V21A9 9 0 0 1 18 12H28V19H19A3 3 0 0 0 16 22V35Z"/>
+  <path d="M28 1h3v3h-3zM33 1h3v3h-3zM28 6h3v3h-3zM33 6h3v3h-3z"/>
+</svg>
