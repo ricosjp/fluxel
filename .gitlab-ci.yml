@@ -36,6 +36,7 @@ pytest:
     - cargo llvm-cov clean --workspace
     - cargo test --workspace
     - cargo test -p fluxel-engine --no-default-features
+    - cargo test -p fluxel-cfd --no-default-features
     - uv run maturin develop
     - uv run pytest tests --cov=src --cov-report xml
     - cargo llvm-cov report --cobertura --output-path coverage.xml
@@ -63,6 +64,7 @@ pytest:
 #
 # GitLab CI/CD variables (masked, protected; use protected tags):
 #   PYPI_PUBLISH_TOKEN  PyPI API token (pypi-...)
+#   CARGO_REGISTRY_TOKEN  crates.io token scoped to the crates-io environment
 #
 
 .build:wheel:
@@ -72,7 +74,7 @@ pytest:
     entrypoint: [""]
   before_script: []
   script:
-    - |
+    - &check_release_version |
       set -eu
       TAG="${CI_COMMIT_TAG#v}"
       PY_VERSION=$(awk -F'"' '/^version = / {print $2; exit}' pyproject.toml)
@@ -111,6 +113,40 @@ publish:pypi:
   rules:
     - if: $CI_COMMIT_TAG
       when: manual
+
+.rust-release:
+  image: rust:1-bookworm
+  before_script: []
+  tags:
+    - no-gpu
+
+build:crates:
+  extends: .rust-release
+  stage: build
+  script:
+    - *check_release_version
+    - cargo publish --workspace --exclude fluxel-pyo3 --registry crates-io --dry-run
+  rules:
+    - if: $CI_COMMIT_TAG
+
+publish:crates:
+  extends: .rust-release
+  stage: deploy
+  needs:
+    - job: build:crates
+      artifacts: false
+  script:
+    - *check_release_version
+    - ': "${CARGO_REGISTRY_TOKEN:?Set CARGO_REGISTRY_TOKEN for the crates-io environment}"'
+    - cargo publish --workspace --exclude fluxel-pyo3 --registry crates-io
+  environment:
+    name: crates-io
+    url: https://crates.io/crates/fluxel-cfd
+  resource_group: crates-io
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: manual
+      allow_failure: true
 
 docs:
   stage: build

@@ -95,3 +95,35 @@ The `docs` job in `.gitlab-ci.yml` lists the system packages used in CI.
 
 The `docs` CI job saves an HTML artifact for review. On the default branch,
 the manual `publish:docs` job can publish that artifact to GitLab Pages.
+
+## Release Rust and Python packages
+
+Use one version for the workspace and the Python distribution. When preparing
+a release, update `[workspace.package].version` and the six local dependency
+versions under `[workspace.dependencies]` in the root `Cargo.toml`, then set
+`[project].version` in `pyproject.toml` to match. The architecture tests
+check the versions after Cargo resolves the workspace manifests.
+
+From a clean checkout, use Cargo 1.90 or newer to verify the Rust packages.
+
+```bash
+cargo publish --workspace --exclude fluxel-pyo3 --registry crates-io --dry-run
+```
+
+This builds the packaged sources without uploading them. Cargo orders the
+six library crates and the `fluxel-cfd` entry point by dependency. The
+`fluxel-pyo3` crate is reserved for the Python build.
+
+1. Configure `CARGO_REGISTRY_TOKEN` in GitLab as a masked, protected CI/CD
+   variable scoped to the `crates-io` environment. The account must be able
+   to publish all seven crates, including new names on the first release.
+2. Use a new protected tag matching both manifests, with an optional leading
+   `v`. The tag pipeline checks the versions before the Rust dry run and
+   the Python wheel build.
+3. Review the output of `build:crates`. Run `publish:crates` manually for
+   crates.io and `publish:pypi` separately for PyPI. The two registries
+   use independent credentials.
+4. Check the published versions on crates.io and the generated Rust API on
+   docs.rs. If publication stops partway through, check which versions
+   reached the registry before retrying. Published versions cannot be
+   overwritten.
