@@ -1,0 +1,63 @@
+name: Deploy documentation to GitHub Pages
+
+# Mirrors the GitLab `pages` job in .gitlab-ci.yml.
+# Pull requests only build the documentation; pushes to develop and manual
+# runs also deploy it.
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+# Allow only one deployment at a time, and let an in-progress deployment
+# finish instead of cancelling it.
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@v10
+        with:
+          version: latest-known
+          python-version: "3.12"
+          cache-dependency-glob: pyproject.toml
+
+      - name: Install headless rendering libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri libxrender1 libxt6t64
+
+      - name: Build and test documentation
+        env:
+          VTK_DEFAULT_OPENGL_WINDOW: vtkEGLRenderWindow
+        run: make document
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs/build/html
+          retention-days: 7
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
