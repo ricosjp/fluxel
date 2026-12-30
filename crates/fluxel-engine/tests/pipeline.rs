@@ -66,6 +66,21 @@ fn region_refinement_uses_strict_volume_overlap() {
     assert_eq!(output.mesh.background().n_cells(), 9);
 }
 #[test]
+fn default_spacing_expands_surface_flags_before_every_split() {
+    let config = config([6, 1, 1], usize::MAX);
+    let mesh = build_apibm(&config, plane(), plan(2)).unwrap().mesh;
+    // Five roots split. At level one the plane hits four cells in one X
+    // column. Two steps each way give five columns of four parents each.
+    assert_eq!(mesh.background().n_cells(), 6 + 7 * (5 + 5 * 4));
+    let cells = mesh.background().geometry();
+    for (center, level) in cells.centers().iter().zip(cells.levels()) {
+        assert_eq!(*level == 2, (5.0 / 12.0..10.0 / 12.0).contains(&center[0]));
+    }
+    let ordinary = config.with_cells_between_levels(0);
+    let mesh = build_apibm(&ordinary, plane(), plan(2)).unwrap().mesh;
+    assert_eq!(mesh.background().n_cells(), 6 + 7 * (2 + 4));
+}
+#[test]
 fn ap_and_gc_share_the_same_topology_definition() {
     let config = config([2; 3], usize::MAX);
     let ap = build_apibm(&config, plane(), plan(1)).unwrap();

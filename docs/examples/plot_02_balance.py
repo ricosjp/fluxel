@@ -3,8 +3,8 @@ Follow a 2:1 transition
 =======================
 
 A level-three request touches the interface between two roots. Compare
-the manual forest before and after enforcing balance. The automatic builder
-performs the same balance step before extracting the face arrays.
+the manual forest before and after enforcing balance. Set the automatic
+builder's ``n_cells_between_levels`` to zero to isolate the same balance step.
 """
 
 import numpy as np
@@ -18,9 +18,9 @@ forest = Forest(domain, [2, 1, 1])
 forest.refine_by_bbox(*request)
 before = forest.num_cells()
 forest.enforce_2_to_1_balance()
-mesh = FluxelManager(domain, [2, 1, 1], 0).build_axis_projected_mesh(
-    None, 0, [request]
-)
+mesh = FluxelManager(
+    domain, [2, 1, 1], 0, n_cells_between_levels=0
+).build_axis_projected_mesh(None, 0, [request])
 assert before == 23 and forest.num_cells() == mesh.n_cells == 37
 levels = mesh.cell_levels.astype(int)
 jumps = (

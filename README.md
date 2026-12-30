@@ -28,6 +28,25 @@ The engine has no Python dependencies. STL/OBJ loading is enabled by its `mesh-i
 
 Python names, arguments, array layouts and default writable snapshots are preserved. Rust APIs have been redesigned without compatibility wrappers.
 
+## Spacing between refinement levels
+
+Set `n_cells_between_levels` on `FluxelManager` or in either exporter YAML
+file to extend the finest cells around a surface and control the width of
+intermediate levels.
+
+```yaml
+target_level: 4
+n_cells_between_levels: 3
+n_leaf_refinement: 0
+```
+
+Before each surface split, Fluxel expands the intersection flags by the
+specified number of parent-cell layers (default two), including face, edge
+and corner neighbours. Set the width to zero for ordinary 2:1 balance.
+Uniform refinement runs last. In Rust, use
+`config.with_cells_between_levels(3)`. See the
+[refinement guide](docs/source/guide/domain.md) for a worked example.
+
 ## Cell limits in YAML
 
 The APIBM and GCIBM export scripts accept an optional top-level YAML setting:
@@ -39,10 +58,10 @@ max_cells: 1000000
 It must be a positive integer; omitting it or using `null` preserves the default
 without a user-specified cell limit. The scripts pass it to
 `FluxelManager(..., max_cells=...)`. The limit applies to initial cells, surface
-and region refinement, 2:1 balancing, and final uniform refinement, including
-session remeshing. An operation that would exceed the limit raises `ValueError`;
-it does not automatically reduce refinement to fit. This limits cell count,
-not total memory usage.
+and region refinement, level spacing, 2:1 balancing, and final uniform
+refinement. It also applies to session remeshing. An operation that would
+exceed the limit raises `ValueError`. Fluxel keeps the requested refinement
+settings. Memory usage also depends on the mesh data and temporary storage.
 
 ## Moving boundaries and array ownership
 

@@ -1,4 +1,4 @@
-"""Cell limits survive the YAML -> Python -> Rust configuration path."""
+"""Check cell limits and refinement settings in both YAML exporters."""
 
 import importlib
 import runpy
@@ -20,7 +20,9 @@ def exporter(
     return importlib.import_module(f"examples.export_{request.param}")
 
 
-def write_config(tmp_path: Path, limit: str = "") -> Path:
+def write_config(
+    tmp_path: Path, settings: str = "", *, nx: int = 1, level: int = 0
+) -> Path:
     surface = tmp_path / "wall.obj"
     surface.write_text(
         "v 0.6 -1 -1\nv 0.6 2 -1\nv 0.6 2 2\nv 0.6 -1 2\nf 1 2 3\nf 1 3 4\n"
@@ -30,11 +32,11 @@ def write_config(tmp_path: Path, limit: str = "") -> Path:
         f"input_mesh: {surface}\n"
         f"output_vtu: {tmp_path / 'mesh.vtu'}\n"
         "bounding_box: {min: [0, 0, 0], max: [1, 1, 1]}\n"
-        "base_resolution: [1, 1, 1]\n"
-        "target_level: 0\n"
+        f"base_resolution: [{nx}, 1, 1]\n"
+        f"target_level: {level}\n"
         "n_leaf_refinement: 1\n"
         "fluid_seed_point: [0.1, 0.1, 0.1]\n"
-        f"{limit}"
+        f"{settings}"
     )
     return path
 
@@ -48,6 +50,7 @@ def test_yaml_limit_defaults_and_exact_bound(
         write_config(tmp_path, limit)
     )
     assert cfg.max_cells == (8 if "8" in limit else None)
+    assert cfg.n_cells_between_levels == 2
     manager = FluxelManager(
         BoundingBox(cfg.bounding_box.min, cfg.bounding_box.max),
         cfg.base_resolution,
@@ -82,6 +85,33 @@ def test_export_script_passes_limit_to_engine(
         sys, "argv", [exporter.__file__, "--config", str(config)]
     )
     with pytest.raises(ValueError, match="mesh exceeds cell limit 7"):
+        runpy.run_path(exporter.__file__, run_name="__main__")
+    assert not (tmp_path / "mesh.vtu").exists()
+
+
+@pytest.mark.parametrize("width", ["-1", "1.5", "true", '"3"', "null"])
+def test_yaml_rejects_invalid_spacing(
+    exporter: ModuleType, tmp_path: Path, width: str
+) -> None:
+    method = exporter.__name__.rsplit("_", 1)[1]
+    with pytest.raises(ValidationError, match="n_cells_between_levels"):
+        getattr(exporter, f"load_{method}_config")(
+            write_config(tmp_path, f"n_cells_between_levels: {width}\n")
+        )
+
+
+def test_export_script_applies_spacing_around_surface(
+    exporter: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The wall at X=0.6 needs 181 leaves with the default two layers and
+    # 244 with three layers. Uniform refinement then multiplies both by eight.
+    config = write_config(
+        tmp_path, "n_cells_between_levels: 3\nmax_cells: 1448\n", nx=6, level=2
+    )
+    monkeypatch.setattr(
+        sys, "argv", [exporter.__file__, "--config", str(config)]
+    )
+    with pytest.raises(ValueError, match="mesh exceeds cell limit 1448"):
         runpy.run_path(exporter.__file__, run_name="__main__")
     assert not (tmp_path / "mesh.vtu").exists()
 

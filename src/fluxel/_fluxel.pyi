@@ -766,6 +766,7 @@ class FluxelManager:
         base_res: Int3,
         n_leaf_refinement: int = 3,
         *,
+        n_cells_between_levels: int = 2,
         max_cells: int | None = None,
         periodic: Bool3 | None = None,
     ) -> None:
@@ -783,6 +784,11 @@ class FluxelManager:
             The number of times that
             the uniform refinement is applied to the final mesh.
             n_leaf_refinement=3 will generate 8x8x8 micro-cells per octree leaf.
+        n_cells_between_levels : int (default: 2)
+            Expand surface flags by this many same-level neighbour steps before
+            each split, including the split to the finest target. Also sets the
+            minimum width of intermediate levels. Counts faces, edges, corners
+            and periodic wraps. Zero keeps ordinary 2:1 balance.
         max_cells : int | None (default: None)
             Positive upper bound on cells during generation, including balancing
             and final uniform refinement. Exceeding it raises ValueError.
@@ -1218,7 +1224,8 @@ class ApibmSession:
         unchanged. Previously returned snapshots remain valid.
 
         refinement_regions=None retains existing regions; [] clears them.
-        The manager's max_cells and n_leaf_refinement remain in effect.
+        The manager's max_cells, n_cells_between_levels and n_leaf_refinement
+        remain in effect.
         Cell and face indices may change even if the cell count does not.
         Rebuild
         solver caches and transfer solution fields separately; this API does not

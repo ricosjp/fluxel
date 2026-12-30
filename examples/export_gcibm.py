@@ -54,6 +54,7 @@ class GcibmExportConfig(BaseModel, frozen=True):
     )
     target_level: int = 3
     n_leaf_refinement: int = 3
+    n_cells_between_levels: int = Field(default=2, ge=0, strict=True)
     max_cells: int | None = Field(default=None, gt=0, strict=True)
     base_resolution: Int3
     bounding_box: BoundingBoxConfig | None = None
@@ -293,6 +294,7 @@ if __name__ == "__main__":
     print(f"Base Resolution: {base_res}")
     print(f"Target Level: {target_level}")
     print(f"Number of Leaf Refinements: {n_leaf_refinement}")
+    print(f"Surface expansion and level spacing: {cfg.n_cells_between_levels}")
     print(
         "Maximum cells: "
         f"{cfg.max_cells if cfg.max_cells is not None else 'unlimited'}"
@@ -308,6 +310,7 @@ if __name__ == "__main__":
             BoundingBox(min=cfg.bounding_box.min, max=cfg.bounding_box.max),
             base_res=base_res,
             n_leaf_refinement=n_leaf_refinement,
+            n_cells_between_levels=cfg.n_cells_between_levels,
             max_cells=cfg.max_cells,
         )
     else:
@@ -324,6 +327,7 @@ if __name__ == "__main__":
             ),
             base_res=base_res,
             n_leaf_refinement=n_leaf_refinement,
+            n_cells_between_levels=cfg.n_cells_between_levels,
             max_cells=cfg.max_cells,
         )
     if not mesh_path.exists():

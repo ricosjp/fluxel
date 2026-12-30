@@ -29,12 +29,15 @@ pub struct MeshBuildConfig {
     pub(crate) domain: BuiltDomain,
     pub(crate) base_res: [u32; 3],
     pub(crate) leaf_refinement: u8,
+    pub(crate) cells_between_levels: usize,
     pub(crate) limits: BuildLimits,
     /// Logical axes that wrap across the root grid: Cartesian X/Y/Z or cylindrical
     /// ``(r, θ, z)``.
     pub(crate) periodic: [bool; 3],
 }
 impl MeshBuildConfig {
+    const DEFAULT_CELLS_BETWEEN_LEVELS: usize = 2;
+
     /// Validate physical bounds, positive root resolution, and final leaf refinement.
     /// `base_res` counts root trees along X/Y/Z; `leaf_refinement` adds uniform octree
     /// levels after surface/region refinement and balancing. Lengths use caller units.
@@ -63,6 +66,7 @@ impl MeshBuildConfig {
             domain: BuiltDomain::Cartesian(Geometry::new(bbox, base_res)?),
             base_res,
             leaf_refinement,
+            cells_between_levels: Self::DEFAULT_CELLS_BETWEEN_LEVELS,
             limits,
             periodic,
         })
@@ -113,9 +117,21 @@ impl MeshBuildConfig {
             domain: BuiltDomain::Cylindrical(geometry),
             base_res,
             leaf_refinement,
+            cells_between_levels: Self::DEFAULT_CELLS_BETWEEN_LEVELS,
             limits,
             periodic,
         })
+    }
+
+    /// Expand surface flags by this many same-level steps before each split,
+    /// including the final split to the surface target. The same count sets
+    /// the minimum width of intermediate levels for surface and region requests.
+    /// Steps include faces, edges, corners and periodic wraps. Defaults to two.
+    /// Zero keeps ordinary 2:1 balance. Applies to initial builds and remeshing.
+    #[must_use]
+    pub fn with_cells_between_levels(mut self, count: usize) -> Self {
+        self.cells_between_levels = count;
+        self
     }
 
     /// True when builds use parameter intervals `(r, θ, z)` rather than world boxes.

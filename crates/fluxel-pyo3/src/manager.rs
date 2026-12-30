@@ -23,6 +23,11 @@ use std::path::Path;
 ///     The number of times that
 ///     the uniform refinement is applied to the final mesh.
 ///     n_leaf_refinement=3 will generate 8x8x8 micro-cells per octree leaf.
+/// n_cells_between_levels : int (default: 2)
+///     Expand surface flags by this many same-level neighbour steps before
+///     each split, including the split to the finest target. Also sets the
+///     minimum width of intermediate levels. Counts faces, edges, corners
+///     and periodic wraps. Zero keeps ordinary 2:1 balance.
 /// max_cells : int | None (default: None)
 ///     Positive upper bound on cells during generation, including balancing
 ///     and final uniform refinement. Exceeding it raises ValueError.
@@ -56,7 +61,8 @@ pub struct FluxelManager {
 impl FluxelManager {
     #[new]
     #[pyo3(signature = (
-        domain, base_res, n_leaf_refinement = 3, *, max_cells = None, periodic = None
+        domain, base_res, n_leaf_refinement = 3, *,
+        n_cells_between_levels = 2, max_cells = None, periodic = None
     ))]
     /// Initialize the FluxelManager.
     ///
@@ -71,6 +77,11 @@ impl FluxelManager {
     ///     The number of times that
     ///     the uniform refinement is applied to the final mesh.
     ///     n_leaf_refinement=3 will generate 8x8x8 micro-cells per octree leaf.
+    /// n_cells_between_levels : int (default: 2)
+    ///     Expand surface flags by this many same-level neighbour steps before
+    ///     each split, including the split to the finest target. Also sets the
+    ///     minimum width of intermediate levels. Counts faces, edges, corners
+    ///     and periodic wraps. Zero keeps ordinary 2:1 balance.
     /// max_cells : int | None (default: None)
     ///     Positive upper bound on cells during generation, including balancing
     ///     and final uniform refinement. Exceeding it raises ValueError.
@@ -98,6 +109,7 @@ impl FluxelManager {
         domain: &Bound<'_, PyAny>,
         base_res: [u32; 3],
         n_leaf_refinement: u8,
+        n_cells_between_levels: usize,
         max_cells: Option<usize>,
         periodic: Option<[bool; 3]>,
     ) -> PyResult<Self> {
@@ -136,7 +148,9 @@ impl FluxelManager {
             ));
         };
         Ok(Self {
-            config: config.map_err(to_python)?,
+            config: config
+                .map_err(to_python)?
+                .with_cells_between_levels(n_cells_between_levels),
         })
     }
     #[pyo3(signature = (mesh_path, target_level, fluid_seed_point, refinement_regions = None))]

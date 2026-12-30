@@ -223,7 +223,8 @@ impl ApibmSession {
     /// unchanged. Previously returned snapshots remain valid.
     ///
     /// refinement_regions=None retains existing regions; [] clears them.
-    /// The manager's max_cells and n_leaf_refinement remain in effect.
+    /// The manager's max_cells, n_cells_between_levels and n_leaf_refinement
+    /// remain in effect.
     /// Cell and face indices may change even if the cell count does not. Rebuild
     /// solver caches and transfer solution fields separately; this API does not
     /// transfer them. copy=False publishes the new background as read-only data.

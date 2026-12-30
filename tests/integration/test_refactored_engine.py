@@ -34,6 +34,12 @@ def manager() -> FluxelManager:
     return FluxelManager(BoundingBox([0, 0, 0], [1, 1, 1]), [2, 2, 2], 0)
 
 
+@pytest.fixture
+def motion_manager() -> FluxelManager:
+    # The plane at x=0.6 and its two extra layers cover 0.25 <= x < 0.875.
+    return FluxelManager(BoundingBox([0, 0, 0], [1, 1, 1]), [8, 2, 2], 0)
+
+
 def assert_same_background(
     a: CfdAxisProjectedMesh, b: CfdAxisProjectedMesh
 ) -> None:
@@ -69,6 +75,40 @@ def test_ap_gc_topology_and_array_contract(
     assert ap.patch_name_to_id == {"wall_front": 0, "wall_back": 1}
     assert gc_mesh.gc_interp_stencil_indices.shape[1] == 8
     assert gc_mesh.gc_interp_stencil_weights.shape[1] == 8
+
+
+@pytest.mark.parametrize("layers", [0, 1, 2])
+def test_surface_flags_expand_to_the_finest_level(
+    plane: str, layers: int
+) -> None:
+    box = BoundingBox([0, 0, 0], [1, 1, 1])
+    manager = FluxelManager(box, [6, 1, 1], 0, n_cells_between_levels=layers)
+    mesh = manager.build_axis_projected_mesh(plane, 2)
+    gc_mesh = manager.build_ghost_cell_mesh(plane, 2, [0.1, 0.1, 0.1])
+    assert_same_background(mesh, gc_mesh)
+    # The plane cuts level-one column 7 of 12. Every expanded column
+    # splits in two along X. Only the plane itself generates immersed faces.
+    xs = np.unique(mesh.cell_centers[mesh.cell_levels == 2, 0])
+    expected = (np.arange(2 * (7 - layers), 2 * (8 + layers)) + 0.5) / 24
+    np.testing.assert_allclose(xs, expected)
+    assert mesh.ap.is_immersed_face.sum() == 16
+    np.testing.assert_allclose(mesh.ap.owner_bnd_point[:, 0], 0.6)
+
+
+def test_surface_layers_follow_remesh_but_stay_fixed_on_update(
+    motion_manager: FluxelManager, plane: str
+) -> None:
+    session = motion_manager.create_axis_projected_session(plane, 1)
+    initial = session.snapshot()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        moved = session.update_ib([-0.3, 0, 0])
+    assert_same_background(moved, initial)
+    rebuilt = session.remesh()
+    # At X=0.3 the plane is in root 2, so the first five roots split.
+    np.testing.assert_array_equal(
+        rebuilt.cell_levels == 1, rebuilt.cell_centers[:, 0] < 5 / 8
+    )
 
 
 def test_face_order_and_sparse_hits_across_cell_batches(plane: str) -> None:
@@ -178,11 +218,11 @@ def test_legacy_snapshots_stay_writable_and_independent(
 
 @pytest.mark.parametrize("copy", [True, False])
 def test_warning_as_error_rolls_back_pose_mesh_and_settings(
-    manager: FluxelManager, plane: str, copy: bool
+    motion_manager: FluxelManager, plane: str, copy: bool
 ) -> None:
-    session = manager.create_axis_projected_session(plane, 1)
+    session = motion_manager.create_axis_projected_session(plane, 1)
     before = session.mesh
-    # Initial refinement is at x >= 0.5; move the wall to an unrefined root.
+    # Move the wall to x=0.2, beyond the expanded surface flags.
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         with pytest.raises(UserWarning):
@@ -201,9 +241,9 @@ def test_warning_as_error_rolls_back_pose_mesh_and_settings(
 
 
 def test_warning_can_be_silenced_and_pose_is_absolute(
-    manager: FluxelManager, plane: str
+    motion_manager: FluxelManager, plane: str
 ) -> None:
-    session = manager.create_axis_projected_session(plane, 1)
+    session = motion_manager.create_axis_projected_session(plane, 1)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         session.update_ib([-0.4, 0, 0], warn_outside_refinement=False)

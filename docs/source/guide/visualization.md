@@ -18,6 +18,10 @@ The exporters create VTK hexahedra from `cell_corners`. In a cylindrical
 mesh the straight edges of these elements are chords. For physical integration
 use the original Fluxel measures.
 
+Both exporters accept `n_cells_between_levels` as a top-level nonnegative
+integer with a default of two. The [refinement guide](domain.md) compares
+several widths.
+
 The optional top-level YAML setting `max_cells` accepts a positive integer
 or `null`. The baffle example uses parameter-space refinement regions. The
 obstacle example specifies a fluid seed in world coordinates. To inspect

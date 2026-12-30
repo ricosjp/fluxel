@@ -99,18 +99,15 @@ pub(crate) fn build_grid(
         config.periodic_axes(),
     )?;
     forest.populate_root_cells();
-    // Surface hits are split up to the target, then regions, balance, and uniform leaves.
+    // Each pass starts from fresh surface hits. The previous pass has already
+    // created the same-level neighbours needed by this pass, including the
+    // last expansion into cells that will reach the surface target.
     for _ in 0..plan.target_level {
-        let mask = intersect_domain(&forest, &domain, boundary)?;
-        let flags: Vec<_> = forest
-            .keys()
-            .iter()
-            .zip(mask)
-            .map(|(key, hit)| hit && key.level() < plan.target_level)
-            .collect();
+        let mut flags = intersect_domain(&forest, &domain, boundary)?;
         if !flags.iter().any(|&flag| flag) {
             break;
         }
+        forest.expand_refinement_flags(&mut flags, config.cells_between_levels)?;
         forest.refine_by_flags(&flags)?;
     }
     if let SpatialDomain::Cartesian(geometry) = &domain {
@@ -118,7 +115,7 @@ pub(crate) fn build_grid(
     }
     refine_parameter_regions(&mut forest, &domain, &plan.parameter_regions)?;
     let forest = forest
-        .into_balanced()?
+        .into_balanced_with_spacing(config.cells_between_levels)?
         .uniform_refinement(config.leaf_refinement)?;
     Ok(match domain {
         SpatialDomain::Cartesian(geometry) => GridContext::from_balanced(forest, geometry)?,

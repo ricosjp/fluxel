@@ -10,6 +10,7 @@ pub mod enums;
 pub mod error;
 pub use error::{validate_resolution, ForestError};
 pub mod forest;
+mod layers;
 pub mod neighbour;
 pub mod query;
 pub mod refine;
