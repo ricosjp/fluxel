@@ -191,7 +191,7 @@ impl BackgroundArrays {
             cell_levels: array1(py, cells.levels(), readonly)?,
             internal_faces_owner: array1(
                 py,
-                &faces
+                faces
                     .internal_owner()
                     .iter()
                     .map(|i| i.index())
@@ -200,7 +200,7 @@ impl BackgroundArrays {
             )?,
             internal_faces_neighbour: array1(
                 py,
-                &faces
+                faces
                     .internal_neighbour()
                     .iter()
                     .map(|i| i.index())
@@ -209,7 +209,7 @@ impl BackgroundArrays {
             )?,
             internal_faces_axis: array1(
                 py,
-                &faces
+                faces
                     .internal_axis()
                     .iter()
                     .map(|a| *a as u8)
@@ -217,12 +217,12 @@ impl BackgroundArrays {
                 readonly,
             )?,
             internal_faces_area: array2(py, faces.internal_area(), readonly)?,
-            internal_faces_min: array2(py, &internal_min, readonly)?,
-            internal_faces_max: array2(py, &internal_max, readonly)?,
+            internal_faces_min: array2(py, internal_min, readonly)?,
+            internal_faces_max: array2(py, internal_max, readonly)?,
             internal_faces_winding: array1(py, faces.internal_winding(), readonly)?,
             domain_bnd_faces_owner: array1(
                 py,
-                &faces
+                faces
                     .boundary_owner()
                     .iter()
                     .map(|i| i.index())
@@ -231,7 +231,7 @@ impl BackgroundArrays {
             )?,
             domain_bnd_faces_dir: array1(
                 py,
-                &faces
+                faces
                     .boundary_direction()
                     .iter()
                     .map(|d| *d as u8)
@@ -239,8 +239,8 @@ impl BackgroundArrays {
                 readonly,
             )?,
             domain_bnd_faces_area: array2(py, faces.boundary_area(), readonly)?,
-            domain_bnd_faces_min: array2(py, &boundary_min, readonly)?,
-            domain_bnd_faces_max: array2(py, &boundary_max, readonly)?,
+            domain_bnd_faces_min: array2(py, boundary_min, readonly)?,
+            domain_bnd_faces_max: array2(py, boundary_max, readonly)?,
         })
     }
 }

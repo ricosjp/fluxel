@@ -1,6 +1,6 @@
 use crate::{BackgroundMesh, CellGeometry, CellIndex, MeshError, MeshId, MeshTopology};
 use fluxel_core::{Axis, Direction, Forest};
-use fluxel_geometry::{ParameterBox, SpatialDomain};
+use fluxel_geometry::{CellMeasure, ParameterBox, SpatialDomain};
 use rayon::prelude::*;
 
 /// Cell and face ordering is part of the Python array contract.
@@ -8,67 +8,47 @@ pub(crate) fn build_background(
     forest: &Forest,
     domain: &SpatialDomain,
 ) -> Result<BackgroundMesh, MeshError> {
-    let parts: Result<Vec<_>, MeshError> = (0..forest.num_cells())
-        .into_par_iter()
-        .map(|id| {
-            let measure = domain
-                .cell_measure(forest, id)
-                .map_err(|_| MeshError::GeometryMismatch)?;
-            // Record every plus-side neighbour, and a boundary where either side is empty.
-            let mut topology = MeshTopology::default();
-            for axis in Axis::ALL {
-                let (minus, plus) = axis.split_into_directions();
-                if forest.face_neighbour_global_ids(id, minus).is_empty() {
-                    push_boundary(domain, &mut topology, id, minus, measure.parameter)?;
-                }
-                let neighbours = forest.face_neighbour_global_ids(id, plus);
-                if neighbours.is_empty() {
-                    push_boundary(domain, &mut topology, id, plus, measure.parameter)?;
-                }
-                for neighbour in neighbours {
-                    let neighbour_box = domain
-                        .parameter_box(forest, neighbour)
-                        .map_err(|_| MeshError::GeometryMismatch)?;
-                    let face = overlap_face(measure.parameter, neighbour_box, axis.as_index());
-                    let area = domain
-                        .face_area_vector(face, 1.0)
-                        .map_err(|_| MeshError::GeometryMismatch)?;
-                    topology.internal_owner.push(CellIndex(id));
-                    topology.internal_neighbour.push(CellIndex(neighbour));
-                    topology.internal_axis.push(axis);
-                    topology.internal_bounds.push(face);
-                    topology.internal_area.push(area);
-                    topology
-                        .internal_winding
-                        .push(winding(forest, neighbour, axis));
-                }
+    // Bound the temporary storage independently of the mesh size. Each task
+    // shares one set of face buffers across its consecutive Morton cells.
+    const BATCH_CELLS: usize = 65536;
+    const CHUNK_CELLS: usize = 128;
+    let n = forest.num_cells();
+    let mut topology = topology_for_cells(n);
+    let mut geometry = CellGeometry {
+        centers: Vec::with_capacity(n),
+        sizes: Vec::with_capacity(n),
+        volumes: Vec::with_capacity(n),
+        centroids: Vec::with_capacity(n),
+        corners: Vec::with_capacity(n),
+        levels: forest.keys().iter().map(|key| key.level()).collect(),
+    };
+    for start in (0..n).step_by(BATCH_CELLS) {
+        let end = (start + BATCH_CELLS).min(n);
+        let parts: Result<Vec<_>, MeshError> = (start..end)
+            .into_par_iter()
+            .step_by(CHUNK_CELLS)
+            .map(|first| build_chunk(forest, domain, first..(first + CHUNK_CELLS).min(end)))
+            .collect();
+        // Rayon preserves range order, including the last partial chunk.
+        for (measures, part) in parts? {
+            for measure in measures {
+                geometry.centers.push(measure.sample);
+                geometry.sizes.push(measure.widths);
+                geometry.volumes.push(measure.volume);
+                geometry.centroids.push(measure.centroid);
+                geometry.corners.push(measure.corners);
             }
-            Ok((measure, topology))
-        })
-        .collect();
-    let parts = parts?;
-    let mut topology = MeshTopology::default();
-    let mut geometry = CellGeometry::default();
-    geometry.centers.reserve(parts.len());
-    geometry.sizes.reserve(parts.len());
-    geometry.levels.reserve(parts.len());
-    for (id, (measure, part)) in parts.into_iter().enumerate() {
-        geometry.centers.push(measure.sample);
-        geometry.sizes.push(measure.widths);
-        geometry.volumes.push(measure.volume);
-        geometry.centroids.push(measure.centroid);
-        geometry.corners.push(measure.corners);
-        geometry.levels.push(forest.keys()[id].level());
-        topology.internal_owner.extend(part.internal_owner);
-        topology.internal_neighbour.extend(part.internal_neighbour);
-        topology.internal_axis.extend(part.internal_axis);
-        topology.internal_bounds.extend(part.internal_bounds);
-        topology.internal_area.extend(part.internal_area);
-        topology.internal_winding.extend(part.internal_winding);
-        topology.boundary_owner.extend(part.boundary_owner);
-        topology.boundary_direction.extend(part.boundary_direction);
-        topology.boundary_bounds.extend(part.boundary_bounds);
-        topology.boundary_area.extend(part.boundary_area);
+            topology.internal_owner.extend(part.internal_owner);
+            topology.internal_neighbour.extend(part.internal_neighbour);
+            topology.internal_axis.extend(part.internal_axis);
+            topology.internal_bounds.extend(part.internal_bounds);
+            topology.internal_area.extend(part.internal_area);
+            topology.internal_winding.extend(part.internal_winding);
+            topology.boundary_owner.extend(part.boundary_owner);
+            topology.boundary_direction.extend(part.boundary_direction);
+            topology.boundary_bounds.extend(part.boundary_bounds);
+            topology.boundary_area.extend(part.boundary_area);
+        }
     }
     Ok(BackgroundMesh {
         id: MeshId::fresh(),
@@ -76,6 +56,64 @@ pub(crate) fn build_background(
         geometry,
         coordinate_type: domain.coordinate_type(),
     })
+}
+
+fn topology_for_cells(n: usize) -> MeshTopology {
+    // A regular interior cell owns one face per positive axis.
+    let faces = 3 * n;
+    MeshTopology {
+        internal_owner: Vec::with_capacity(faces),
+        internal_neighbour: Vec::with_capacity(faces),
+        internal_axis: Vec::with_capacity(faces),
+        internal_bounds: Vec::with_capacity(faces),
+        internal_area: Vec::with_capacity(faces),
+        internal_winding: Vec::with_capacity(faces),
+        ..Default::default()
+    }
+}
+
+fn build_chunk(
+    forest: &Forest,
+    domain: &SpatialDomain,
+    cells: std::ops::Range<usize>,
+) -> Result<(Vec<CellMeasure>, MeshTopology), MeshError> {
+    let mut measures = Vec::with_capacity(cells.len());
+    let mut topology = topology_for_cells(cells.len());
+    for id in cells {
+        let measure = domain
+            .cell_measure(forest, id)
+            .map_err(|_| MeshError::GeometryMismatch)?;
+        // Record every plus-side neighbour, and a boundary where either side is empty.
+        for axis in Axis::ALL {
+            let (minus, plus) = axis.split_into_directions();
+            if forest.face_neighbour_global_ids(id, minus).is_empty() {
+                push_boundary(domain, &mut topology, id, minus, measure.parameter)?;
+            }
+            let neighbours = forest.face_neighbour_global_ids(id, plus);
+            if neighbours.is_empty() {
+                push_boundary(domain, &mut topology, id, plus, measure.parameter)?;
+            }
+            for neighbour in neighbours {
+                let neighbour_box = domain
+                    .parameter_box(forest, neighbour)
+                    .map_err(|_| MeshError::GeometryMismatch)?;
+                let face = overlap_face(measure.parameter, neighbour_box, axis.as_index());
+                let area = domain
+                    .face_area_vector(face, 1.0)
+                    .map_err(|_| MeshError::GeometryMismatch)?;
+                topology.internal_owner.push(CellIndex(id));
+                topology.internal_neighbour.push(CellIndex(neighbour));
+                topology.internal_axis.push(axis);
+                topology.internal_bounds.push(face);
+                topology.internal_area.push(area);
+                topology
+                    .internal_winding
+                    .push(winding(forest, neighbour, axis));
+            }
+        }
+        measures.push(measure);
+    }
+    Ok((measures, topology))
 }
 
 fn push_boundary(

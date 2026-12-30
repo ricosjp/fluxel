@@ -26,22 +26,23 @@ fn finish<T: Element, D: Dimension>(
         .cast_into::<PyArray<T, D>>()?;
     Ok(result.unbind())
 }
-/// Copy a slice to a one-dimensional NumPy array; readonly adds immutable byte backing.
+/// Move an owned buffer into NumPy, copying only when given a borrowed slice.
 pub(crate) fn array1<T: Element + Copy>(
     py: Python<'_>,
-    values: &[T],
+    values: impl Into<Vec<T>>,
     readonly: bool,
 ) -> PyResult<Py<PyArray1<T>>> {
-    finish(py, values.to_vec().into_pyarray(py), readonly)
+    finish(py, values.into().into_pyarray(py), readonly)
 }
-/// Copy fixed-width rows to shape (row_count, K), retaining width even for zero rows.
+/// Flatten fixed-width rows in place, retaining the width even for zero rows.
 pub(crate) fn array2<T: Element + Copy, const K: usize>(
     py: Python<'_>,
-    values: &[[T; K]],
+    values: impl Into<Vec<[T; K]>>,
     readonly: bool,
 ) -> PyResult<Py<PyArray2<T>>> {
-    let flat: Vec<T> = values.iter().flatten().copied().collect();
-    let array = flat.into_pyarray(py).reshape((values.len(), K))?;
+    let rows = values.into();
+    let shape = (rows.len(), K);
+    let array = rows.into_flattened().into_pyarray(py).reshape(shape)?;
     finish(py, array, readonly)
 }
 /// Copy rank-3 values to shape (count, A, B), retaining that shape for zero rows.
@@ -50,7 +51,7 @@ pub(crate) fn array3<T: Element + Copy, const A: usize, const B: usize>(
     values: &[[[T; B]; A]],
     readonly: bool,
 ) -> PyResult<Py<PyArray3<T>>> {
-    let flat: Vec<T> = values.iter().flatten().flatten().copied().collect();
+    let flat = values.as_flattened().as_flattened().to_vec();
     let array = flat.into_pyarray(py).reshape((values.len(), A, B))?;
     finish(py, array, readonly)
 }

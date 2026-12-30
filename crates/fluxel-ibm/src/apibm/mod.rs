@@ -37,6 +37,8 @@ pub fn compute_apibm(
         .surface()
         .map(|surface| surface.world_triangles(&boundary.pose()))
         .unwrap_or_default();
+    // Only keep hit pairs and their face indices. A dense Option per face
+    // would reserve space for two full SideHits even far from the boundary.
     let hits: Result<Vec<_>, IbmError> = (0..topology.n_internal_faces())
         .into_par_iter()
         .map(|i| {
@@ -60,36 +62,38 @@ pub fn compute_apibm(
             };
             let owner_hit = ray::side(grid, boundary, forward, &triangles)?;
             let neighbour_hit = ray::side(grid, boundary, backward, &triangles)?;
-            Ok(match (owner_hit, neighbour_hit) {
+            let hit = match (owner_hit, neighbour_hit) {
                 (Some(owner_hit), Some(neighbour_hit)) => Some((owner_hit, neighbour_hit)),
                 (Some(owner_hit), None) => ray::complete(grid, backward, &owner_hit)?
                     .map(|neighbour_hit| (owner_hit, neighbour_hit)),
                 (None, Some(neighbour_hit)) => ray::complete(grid, forward, &neighbour_hit)?
                     .map(|owner_hit| (owner_hit, neighbour_hit)),
                 (None, None) => None,
-            })
+            };
+            Ok(hit.map(|(owner, neighbour)| (i, owner, neighbour)))
         })
+        .filter_map(Result::transpose)
         .collect();
-    let mut result = ApIbmData::default();
-    result.is_immersed_face.reserve(topology.n_internal_faces());
-    for hit in hits? {
-        result.is_immersed_face.push(hit.is_some());
-        if let Some((owner, neighbour)) = hit {
-            result.dist_owner_to_bnd.push(owner.distance);
-            result.dist_neighbour_to_bnd.push(neighbour.distance);
-            result.owner_near_boundary.push(owner.near);
-            result.neighbour_near_boundary.push(neighbour.near);
-            result.owner_bnd_anchor_id.push(owner.anchor);
-            result.neighbour_bnd_anchor_id.push(neighbour.anchor);
-            result.owner_bnd_patch_id.push(owner.patch);
-            result.neighbour_bnd_patch_id.push(neighbour.patch);
-            result.owner_bnd_point.push(owner.point);
-            result.owner_bnd_tangent.push(owner.tangent);
-            result.owner_bnd_normal.push(owner.normal);
-            result.neighbour_bnd_point.push(neighbour.point);
-            result.neighbour_bnd_tangent.push(neighbour.tangent);
-            result.neighbour_bnd_normal.push(neighbour.normal);
-        }
+    let mut result = ApIbmData {
+        is_immersed_face: vec![false; topology.n_internal_faces()],
+        ..Default::default()
+    };
+    for (i, owner, neighbour) in hits? {
+        result.is_immersed_face[i] = true;
+        result.dist_owner_to_bnd.push(owner.distance);
+        result.dist_neighbour_to_bnd.push(neighbour.distance);
+        result.owner_near_boundary.push(owner.near);
+        result.neighbour_near_boundary.push(neighbour.near);
+        result.owner_bnd_anchor_id.push(owner.anchor);
+        result.neighbour_bnd_anchor_id.push(neighbour.anchor);
+        result.owner_bnd_patch_id.push(owner.patch);
+        result.neighbour_bnd_patch_id.push(neighbour.patch);
+        result.owner_bnd_point.push(owner.point);
+        result.owner_bnd_tangent.push(owner.tangent);
+        result.owner_bnd_normal.push(owner.normal);
+        result.neighbour_bnd_point.push(neighbour.point);
+        result.neighbour_bnd_tangent.push(neighbour.tangent);
+        result.neighbour_bnd_normal.push(neighbour.normal);
     }
     Ok(result)
 }

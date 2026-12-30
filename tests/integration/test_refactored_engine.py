@@ -71,6 +71,24 @@ def test_ap_gc_topology_and_array_contract(
     assert gc_mesh.gc_interp_stencil_weights.shape[1] == 8
 
 
+def test_face_order_and_sparse_hits_across_cell_batches(plane: str) -> None:
+    # The last row straddles the 65,536-cell batch boundary. Each row has
+    # one X hit at the wall, between the samples at indices 153 and 154.
+    box = BoundingBox([0, 0, 0], [1, 1, 1])
+    manager = FluxelManager(box, [257, 16, 16], 0)
+    mesh = manager.build_axis_projected_mesh(plane, 0)
+    hit = mesh.ap.is_immersed_face
+    owners = 257 * np.arange(16 * 16) + 153
+    np.testing.assert_array_equal(mesh.internal_faces_owner[hit], owners)
+    np.testing.assert_array_equal(
+        mesh.internal_faces_neighbour[hit], owners + 1
+    )
+    expected = mesh.cell_centers[owners].copy()
+    expected[:, 0] = 0.6
+    np.testing.assert_allclose(mesh.ap.owner_bnd_point, expected)
+    np.testing.assert_allclose(mesh.ap.neighbour_bnd_point, expected)
+
+
 def test_seed_on_root_boundary_uses_the_correct_child(plane: str) -> None:
     box = BoundingBox([0.0625, 0, 0], [1.0625, 1, 1])
     manager = FluxelManager(box, [10, 1, 1], 1)
